@@ -1,0 +1,12 @@
+numpy==2.4.6
+beautifulsoup4==4.15.0
+lxml==6.2.1
+kiwipiepy==0.26.0
+rank-bm25==0.2.2
+torch==2.15.0
+sentence-transformers==6.3.0
+pymilvus==3.0.4
+milvus-lite==3.2.2
+transformers==5.27.1
+# 맥에서 8B 생성으로 갈 때만 필요. 채택 답은 Ollama qwen3.8:27b
+mlx-lm==0.32.2
