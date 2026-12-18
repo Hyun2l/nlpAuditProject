@@ -1,0 +1,853 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>삼성전자 감사보고서 Advanced RAG · 전체 구조도 및 최적화 기록</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#edeef1;color:#17181b;font-family:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:28px;height:56px;padding:0 max(18px,calc(50% - 780px));background:#fff;border-bottom:1px solid #d9dade}
+h1{font-size:17px;letter-spacing:-.5px;white-space:nowrap;margin:0}
+nav{display:flex;gap:22px;height:100%;align-items:center;overflow:auto}
+nav a{display:flex;align-items:center;text-decoration:none;color:#4b515c;font-weight:600;white-space:nowrap;font-size:15px;height:100%;border-bottom:3px solid transparent;padding-top:3px}
+nav a:hover,nav a:focus-visible{color:#5836d7}
+body:not(:has(section:target)) nav a:first-child,
+body:has(#overview:target) nav [href="#overview"],
+body:has(#knobs:target) nav [href="#knobs"],
+body:has(#timeline:target) nav [href="#timeline"],
+body:has(#outputs:target) nav [href="#outputs"]{color:#5836d7;border-color:#5836d7}
+label{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px;white-space:nowrap;margin-left:auto;cursor:pointer;min-height:36px;padding:4px 6px}
+input{accent-color:#5836d7;height:24px;width:24px;cursor:pointer}
+section{margin:0 auto;scroll-margin-top:56px}
+@supports selector(body:has(section:target)){section{display:none}}
+body:not(:has(section:target)) #overview,section:target{display:block}
+figure{margin:0;width:100%;overflow:auto}
+figure>svg{display:block;width:100%;max-width:1600px;height:auto;margin:0 auto;background:#f8f8f7}
+#overview figure>svg{width:min(100%,calc((100dvh - 94px)*1.4035))}
+body:has(#zoom:checked) figure>svg,body:has(#zoom:checked) .raw-sheet{width:1600px;max-width:none;min-width:1600px}
+aside{text-align:center;padding:9px 10px 10px;color:#51545e;font-size:13px;line-height:20px}
+
+/* Page 4: Verbatim Notebook Output Sheet */
+.raw-sheet{width:100%;max-width:1600px;margin:0 auto;background:#f8f8f7;padding:34px 56px 40px}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;gap:20px;padding-bottom:18px;border-bottom:1.5px solid #d5d7dc;margin-bottom:22px;flex-wrap:wrap}
+.sheet-head-left{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.sheet-logo{display:flex;flex-shrink:0}
+.sheet-head h2{margin:0;font-size:30px;font-weight:700;letter-spacing:-1px;color:#17181b}
+.sheet-sep{width:1.6px;height:28px;background:#adafb5;display:inline-block}
+.sheet-sub{margin:0;font-size:18px;font-weight:700;color:#4a4b50;letter-spacing:-.4px}
+.sheet-legend{font-size:15px;font-weight:700;color:#56585f}
+.raw-grid{display:grid;grid-template-columns:1.03fr 0.97fr;gap:20px;align-items:stretch}
+.raw-col{display:flex;flex-direction:column;gap:20px;min-width:0}
+.raw-col-stack{justify-content:space-between}
+.raw-card{background:#fff;border:1.8px solid #c5c7cd;border-radius:14px;padding:16px 18px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.raw-card.accent-violet{border-color:#5836d7}
+.raw-card.accent-green{border-color:#157347}
+.raw-card.accent-slate{border-color:#3d526d}
+.raw-card-head{display:flex;align-items:center;gap:10px;padding-bottom:8px;border-bottom:1px solid #e6e8ec;flex-wrap:wrap}
+.raw-badge{display:inline-flex;align-items:center;justify-content:center;padding:3px 11px;border-radius:999px;font-size:13px;font-weight:700;color:#fff;background:#5836d7}
+.accent-green .raw-badge{background:#157347}
+.accent-slate .raw-badge{background:#3d526d}
+.raw-card-head h3{margin:0;font-size:18px;font-weight:700;color:#17181b}
+.raw-src{margin-left:auto;font-size:12px;font-weight:600;color:#56585f}
+.raw-block{display:flex;flex-direction:column;gap:5px;min-width:0}
+.raw-block-label{font-size:11.8px;font-weight:700;color:#3d526d;letter-spacing:-.2px}
+.raw-pre{margin:0;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;font-family:"SFMono-Regular","Menlo","Consolas","Noto Sans KR",monospace;border-radius:9px;padding:11px 13px;border:1px solid #e2e4ea}
+.raw-answer{background:#fbfbfc;color:#17181b;font-size:12.4px;line-height:1.56}
+.raw-meta-grid{display:grid;grid-template-columns:1.18fr 0.82fr;gap:10px}
+.raw-sub{background:#f1f2f4;color:#2f333b;font-size:11px;line-height:1.45;padding:9px 11px}
+
+@media(max-width:1100px){
+  .raw-sheet{padding:24px 20px}
+  .raw-grid{grid-template-columns:1fr}
+  .raw-meta-grid{grid-template-columns:1fr}
+}
+@media(max-width:820px){header{gap:10px;padding:0 12px}h1{display:none}nav{gap:14px}nav a,label{font-size:13px}}
+@media(max-width:540px){header{display:grid;grid-template-columns:auto;gap:0;min-height:82px;padding-bottom:4px}nav{gap:8px;justify-content:space-between;height:43px}nav a{font-size:12px}label{margin:0 auto}section{scroll-margin-top:82px}figure>svg{min-width:1080px}#overview figure>svg{min-width:0;width:100%}aside{font-size:12px}}
+@media print{
+  @page{size:A4 landscape;margin:4.5mm}
+  header,aside{display:none}
+  body{background:#fff}
+  section,section:target{display:block;break-before:page;page-break-before:always}
+  section:first-child{break-before:auto;page-break-before:auto}
+  figure{overflow:visible}
+  figure>svg,#overview figure>svg,body:has(#zoom:checked) figure>svg{width:100%;min-width:0;max-width:100%;max-height:196mm}
+  .raw-sheet,body:has(#zoom:checked) .raw-sheet{width:100%;max-width:100%;min-width:0;padding:4px 8px 4px;background:#f8f8f7}
+  .sheet-head{padding-bottom:4px;margin-bottom:6px}
+  .sheet-head h2{font-size:14.5px}
+  .sheet-sub{font-size:10px}
+  .sheet-legend{font-size:9px}
+  .sheet-logo svg{width:20px;height:20px}
+  .sheet-sep{height:14px}
+  .raw-grid{grid-template-columns:1.02fr 0.98fr;gap:6px;align-items:start}
+  .raw-col{gap:6px}
+  .raw-card{padding:6px 8px;gap:4px;border-radius:7px;border-width:1.1px;break-inside:avoid}
+  .raw-card-head{padding-bottom:3px;gap:5px}
+  .raw-badge{font-size:8.5px;padding:1px 6px}
+  .raw-card-head h3{font-size:10.5px}
+  .raw-src{font-size:7.8px}
+  .raw-block{gap:1.5px}
+  .raw-block-label{font-size:7.4px}
+  .raw-pre{padding:4px 6px;border-radius:4px}
+  .raw-answer{font-size:6.8px;line-height:1.25}
+  .raw-meta-grid{gap:5px}
+  .raw-sub{font-size:6.2px;line-height:1.20;padding:3px 5px}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>삼성전자 감사보고서 RAG</h1>
+  <nav aria-label="문서 목차">
+    <a href="#overview">1. 전체 구조도·요약 코드</a>
+    <a href="#knobs">2. 조정 요소·유사도·과제 팁</a>
+    <a href="#timeline">3. 시계열 과정·근거 14개</a>
+    <a href="#outputs">4. 최종 산출물 원문</a>
+  </nav>
+  <label><input type="checkbox" id="zoom">크게 보기</label>
+</header>
+<main>
+  <section id="overview" aria-label="전체 구조도와 요약 코드">
+    <figure><svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1140" viewBox="0 0 1600 1140" role="img" aria-label="삼성전자 감사보고서 RAG 전체 코드 원리 구조도와 요약 코드" font-family="Noto Sans KR,Apple SD Gothic Neo,Malgun Gothic,sans-serif" stroke-linecap="round" stroke-linejoin="round"><title>삼성전자 감사보고서 RAG 전체 코드 원리 구조도와 요약 코드</title>
+
+<rect x="0" y="0" width="1600" height="100%" fill="#f8f8f7"/>
+<g id="heading">
+  <rect x="64" y="42" width="38" height="38" rx="9" fill="#17181b"/>
+  <path d="M74 54h18M74 61h13M74 68h18" stroke="#ffffff" stroke-width="2.6"/>
+  <circle cx="93" cy="61" r="2.8" fill="#a78bfa"/>
+  <text x="118" y="72" font-size="33" font-weight="700" fill="#17181b" letter-spacing="-1.1">삼성전자 감사보고서 RAG</text>
+  <line x1="518" y1="45" x2="518" y2="75" stroke="#adafb5" stroke-width="1.7"/>
+  <text x="540" y="70" font-size="24" font-weight="700" fill="#4a4b50" letter-spacing="-0.6">전체 코드 원리 구조도</text>
+  <rect x="1086" y="51" width="18" height="18" rx="4" fill="#ffffff" stroke="#17181b" stroke-width="2"/><text x="1113" y="66" font-size="16" font-weight="700" fill="#56585f">4회차 코드 유지</text><rect x="1264" y="51" width="18" height="18" rx="4" fill="#f1edfd" stroke="#5836D7" stroke-width="2"/><text x="1291" y="66" font-size="16" font-weight="700" fill="#56585f">역분석·튜닝 추가</text>
+</g>
+<line x1="64" y1="98" x2="1536" y2="98" stroke="#d5d7dc" stroke-width="1.4"/>
+
+<rect x="64" y="118" width="1472" height="54" rx="10" fill="#ffffff" stroke="#c5c7cd" stroke-width="1.4"/>
+<text x="90" y="151" font-size="18" font-weight="700" fill="#17181b">한눈에 보는 결론</text>
+<text x="248" y="151" font-size="16.8" fill="#56585f">4회차 수업의 핵심 도구와 3개 모델은 그대로 유지하고(17/18 일치, 94.4%), 검색·중복 제거·정렬만 보강해 근거 회수 14/14와 사실 점검 15/15를 달성했다.</text>
+<text x="64" y="208" font-size="18.5" font-weight="700" fill="#3d526d">A. 문서를 읽고 검색 창고를 만드는 흐름 (오프라인 준비)</text>
+<rect x="64" y="224" width="220" height="174" rx="12" fill="#f1f2f4" stroke="#17181b" stroke-width="2"/>
+<rect x="82" y="240" width="92" height="26" rx="13.0" fill="#17181b" stroke="none" stroke-width="1.3"/><text x="128.0" y="257.7" font-size="13" font-weight="700" text-anchor="middle" fill="#ffffff">원본 입력</text>
+<text x="82" y="290.0" font-size="15.8" font-weight="700" text-anchor="start" fill="#17181b" letter-spacing="-0.3">삼성전자 감사보고서</text>
+<text x="82" y="314.0" font-size="15.8" font-weight="700" text-anchor="start" fill="#17181b" letter-spacing="-0.3">2016~2025년 HTML</text>
+<text x="82" y="338.0" font-size="15.8" font-weight="700" text-anchor="start" fill="#17181b" letter-spacing="-0.3">총 10개 파일 (CP949)</text>
+<text x="82" y="366.0" font-size="13.8" font-weight="400" text-anchor="start" fill="#56585f" letter-spacing="-0.3">연도별 분기 없이</text>
+<text x="82" y="385.0" font-size="13.8" font-weight="400" text-anchor="start" fill="#56585f" letter-spacing="-0.3">단일 함수로 일괄 처리</text>
+<path d="M284 311H320" stroke="#5836D7" stroke-width="3.0" fill="none"/><path d="M328 311l-10 -6 v12Z" fill="#5836D7"/>
+<rect x="328" y="224" width="356" height="174" rx="12" fill="#ffffff" stroke="#17181b" stroke-width="2.2"/>
+<circle cx="354" cy="250" r="15" fill="#5836D7"/><text x="354" y="255.2" font-size="15.5" font-weight="700" text-anchor="middle" fill="#ffffff">1</text>
+<text x="380" y="256" font-size="19" font-weight="700" fill="#17181b">일괄 파싱 + 개체 꼬리표</text>
+<rect x="592" y="236" width="78" height="25" rx="12.5" fill="#f1edfd" stroke="#5836D7" stroke-width="1.3"/><text x="631.0" y="253.0" font-size="12.5" font-weight="700" text-anchor="middle" fill="#5836D7">4회차+NER</text>
+<text x="348" y="290.0" font-size="14.3" font-weight="400" text-anchor="start" fill="#17181b" letter-spacing="-0.3">• BeautifulSoup + lxml로 표(&lt;table&gt;) 제외·본문 추출</text>
+<text x="348" y="314.0" font-size="14.3" font-weight="400" text-anchor="start" fill="#17181b" letter-spacing="-0.3">• 연도·주석·소제목으로 구역 분리 → 1,061개 섹션</text>
+<text x="348" y="338.0" font-size="14.3" font-weight="400" text-anchor="start" fill="#17181b" letter-spacing="-0.3">• dag.snu.ac.kr/ner 규칙: 금액·기관 꼬리표 상단 부착</text>
+<rect x="348" y="358" width="316" height="28" rx="14.0" fill="#f1f2f4" stroke="none" stroke-width="1.3"/><text x="506.0" y="376.8" font-size="13.2" font-weight="700" text-anchor="middle" fill="#3d526d">출력: 연도·주석·핵심금액이 붙은 1,061개 문단</text>
+<path d="M684 311H720" stroke="#5836D7" stroke-width="3.0" fill="none"/><path d="M728 311l-10 -6 v12Z" fill="#5836D7"/>
+<rect x="728" y="224" width="372" height="174" rx="12" fill="#ffffff" stroke="#17181b" stroke-width="2.2"/>
+<circle cx="754" cy="250" r="15" fill="#5836D7"/><text x="754" y="255.2" font-size="15.5" font-weight="700" text-anchor="middle" fill="#ffffff">2</text>
+<text x="780" y="256" font-size="19" font-weight="700" fill="#17181b">겹침 분할 (Sliding Window)</text>
+<rect x="1018" y="236" width="68" height="25" rx="12.5" fill="#f1f2f4" stroke="#17181b" stroke-width="1.3"/><text x="1052.0" y="253.0" font-size="12.5" font-weight="700" text-anchor="middle" fill="#17181b">4회차 유지</text>
+<text x="748" y="290.0" font-size="14.3" font-weight="400" text-anchor="start" fill="#17181b" letter-spacing="-0.3">• Qwen3-Embedding 토크나이저 기준 길이 계산</text>
+<text x="748" y="314.0" font-size="14.3" font-weight="400" text-anchor="start" fill="#17181b" letter-spacing="-0.3">• chunk_size=1200, overlap=150 (기존 512/64 확장)</text>
+<text x="748" y="338.0" font-size="14.3" font-weight="400" text-anchor="start" fill="#17181b" letter-spacing="-0.3">• 2017년 긴 소송 문단(1,860토큰) 누락 문제 해소</text>
+<rect x="748" y="358" width="332" height="28" rx="14.0" fill="#f1f2f4" stroke="none" stroke-width="1.3"/><text x="914.0" y="376.8" font-size="13.2" font-weight="700" text-anchor="middle" fill="#3d526d">출력: 평균 241토큰 · 총 1,181개 검색 조각</text>
+<path d="M1100 311H1136" stroke="#5836D7" stroke-width="3.0" fill="none"/><path d="M1144 311l-10 -6 v12Z" fill="#5836D7"/>
+<rect x="1144" y="224" width="392" height="174" rx="12" fill="#ffffff" stroke="#17181b" stroke-width="2.2"/>
+<circle cx="1170" cy="250" r="15" fill="#5836D7"/><text x="1170" y="255.2" font-size="15.5" font-weight="700" text-anchor="middle" fill="#ffffff">3</text>
+<text x="1196" y="256" font-size="19" font-weight="700" fill="#17181b">이중 색인 (뜻 + 형태소 단어)</text>
+<rect x="1446" y="236" width="76" height="25" rx="12.5" fill="#f1edfd" stroke="#5836D7" stroke-width="1.3"/><text x="1484.0" y="253.0" font-size="12.5" font-weight="700" text-anchor="middle" fill="#5836D7">4회차+Kiwi</text>
+<text x="1164" y="290.0" font-size="14.3" font-weight="400" text-anchor="start" fill="#17181b" letter-spacing="-0.3">• 뜻 창고: Qwen3-Embedding-0.6B → Milvus Lite(COSINE)</text>
+<text x="1164" y="314.0" font-size="14.3" font-weight="400" text-anchor="start" fill="#17181b" letter-spacing="-0.3">• 단어 창고: Kiwi 형태소 분석(조사 제거) → BM25</text>
+<text x="1164" y="338.0" font-size="14.3" font-weight="400" text-anchor="start" fill="#17181b" letter-spacing="-0.3">• 색인 직후 임베딩 모델 메모리 해제(OOM 원천 차단)</text>
+<rect x="1164" y="358" width="352" height="28" rx="14.0" fill="#f1f2f4" stroke="none" stroke-width="1.3"/><text x="1340.0" y="376.8" font-size="13.2" font-weight="700" text-anchor="middle" fill="#3d526d">저장: samsung_audit.db (1,181 벡터) + BM25 인덱스</text>
+<path d="M1340 398 V424 Q1340 434 1330 434 H116 Q106 434 106 444 V474" fill="none" stroke="#5836D7" stroke-width="3"/>
+<path d="M106 474l-6 -10 h12Z" fill="#5836D7"/>
+<rect x="652" y="420" width="296" height="28" rx="14.0" fill="#5836D7" stroke="none" stroke-width="1.3"/><text x="800.0" y="438.9" font-size="13.5" font-weight="700" text-anchor="middle" fill="#ffffff">질문(Q1·Q2·Q3) 입력 시 실행되는 추론 흐름</text>
+<text x="132" y="464" font-size="18.5" font-weight="700" fill="#3d526d">B. 질문에 답하고 채점하는 흐름 (단계별 모델 1개씩만 적재)</text>
+<rect x="64" y="478" width="330" height="194" rx="12" fill="#f1edfd" stroke="#5836D7" stroke-width="2.2"/>
+<circle cx="90" cy="504" r="15" fill="#5836D7"/><text x="90" y="509.2" font-size="15.5" font-weight="700" text-anchor="middle" fill="#ffffff">4</text>
+<text x="116" y="510" font-size="19" font-weight="700" fill="#17181b">하이브리드 + RRF 순위 합산</text>
+<text x="84" y="542.0" font-size="14.3" font-weight="400" text-anchor="start" fill="#17181b" letter-spacing="-0.3">• Milvus 상위 8개 + Kiwi BM25 상위 8개</text>
+<text x="84" y="566.0" font-size="14.3" font-weight="400" text-anchor="start" fill="#17181b" letter-spacing="-0.3">• dag.snu.ac.kr/paper_search 공식 적용:</text>
+<text x="84" y="590.0" font-size="14.3" font-weight="400" text-anchor="start" fill="#17181b" letter-spacing="-0.3">  점수 = 1/(60+뜻순위) + 1/(60+단어순위)</text>
+<text x="84" y="614.0" font-size="14.3" font-weight="400" text-anchor="start" fill="#17181b" letter-spacing="-0.3">• 양쪽 모두 상위인 핵심 문서를 우선 확보</text>
+<rect x="84" y="634" width="290" height="28" rx="14.0" fill="#ffffff" stroke="#5836D7" stroke-width="1.3"/><text x="229.0" y="652.8" font-size="13.2" font-weight="700" text-anchor="middle" fill="#5836D7">후보 수: Q1 11개 · Q2 14개 · Q3 9개</text>
+<path d="M394 575H426" stroke="#5836D7" stroke-width="3.0" fill="none"/><path d="M434 575l-10 -6 v12Z" fill="#5836D7"/>
+<rect x="434" y="478" width="368" height="194" rx="12" fill="#f1edfd" stroke="#5836D7" stroke-width="2.2"/>
+<circle cx="460" cy="504" r="15" fill="#5836D7"/><text x="460" y="509.2" font-size="15.5" font-weight="700" text-anchor="middle" fill="#ffffff">5</text>
+<text x="486" y="510" font-size="19" font-weight="700" fill="#17181b">재채점 · 중복 제거 · 최신순 배치</text>
+<text x="454" y="542.0" font-size="14.3" font-weight="400" text-anchor="start" fill="#17181b" letter-spacing="-0.3">• Qwen3-Reranker-0.6B 채점, 0.3 미만 잡음 제거</text>
+<text x="454" y="566.0" font-size="14.3" font-weight="400" text-anchor="start" fill="#17181b" letter-spacing="-0.3">• paper_search 판본 통합: 구연도 4-gram 70% 이상</text>
+<text x="454" y="590.0" font-size="14.3" font-weight="400" text-anchor="start" fill="#17181b" letter-spacing="-0.3">  겹치면 제거 → Q1·Q3 문맥 토큰 45~50% 축소</text>
+<text x="454" y="614.0" font-size="14.3" font-weight="400" text-anchor="start" fill="#17181b" letter-spacing="-0.3">• 최신 연도를 [문서 1] 맨 앞에 배치(2018 종결·2025)</text>
+<rect x="454" y="634" width="328" height="28" rx="14.0" fill="#ffffff" stroke="#157347" stroke-width="1.3"/><text x="618.0" y="652.8" font-size="13.2" font-weight="700" text-anchor="middle" fill="#157347">근거 회수 14/14 (100%) · Q2 3개년 100% 보존</text>
+<path d="M802 575H834" stroke="#5836D7" stroke-width="3.0" fill="none"/><path d="M842 575l-10 -6 v12Z" fill="#5836D7"/>
+<rect x="842" y="478" width="332" height="194" rx="12" fill="#ffffff" stroke="#17181b" stroke-width="2.2"/>
+<circle cx="868" cy="504" r="15" fill="#5836D7"/><text x="868" y="509.2" font-size="15.5" font-weight="700" text-anchor="middle" fill="#ffffff">6</text>
+<text x="894" y="510" font-size="19" font-weight="700" fill="#17181b">고정 답변 생성 (Qwen3-4B)</text>
+<text x="862" y="542.0" font-size="14.3" font-weight="400" text-anchor="start" fill="#17181b" letter-spacing="-0.3">• 리랭커 해제 후 Qwen3-4B 단독 적재</text>
+<text x="862" y="566.0" font-size="14.3" font-weight="400" text-anchor="start" fill="#17181b" letter-spacing="-0.3">• do_sample=False, SEED=42 (항상 같은 답)</text>
+<text x="862" y="590.0" font-size="14.3" font-weight="400" text-anchor="start" fill="#17181b" letter-spacing="-0.3">• max_new_tokens=1024 (768 절단 해소)</text>
+<text x="862" y="614.0" font-size="14.3" font-weight="400" text-anchor="start" fill="#17181b" letter-spacing="-0.3">• ``` 경계 + 문서 번호 인용 + 근거 밖 추측 금지</text>
+<rect x="862" y="634" width="292" height="28" rx="14.0" fill="#f1f2f4" stroke="none" stroke-width="1.3"/><text x="1008.0" y="652.8" font-size="13.2" font-weight="700" text-anchor="middle" fill="#17181b">전체 실행 9분 44초 · 메모리 초과 0건</text>
+<path d="M1174 575H1206" stroke="#5836D7" stroke-width="3.0" fill="none"/><path d="M1214 575l-10 -6 v12Z" fill="#5836D7"/>
+<rect x="1214" y="478" width="322" height="194" rx="12" fill="#eaf7f0" stroke="#157347" stroke-width="2.2"/>
+<circle cx="1240" cy="504" r="15" fill="#157347"/><text x="1240" y="509.2" font-size="15.5" font-weight="700" text-anchor="middle" fill="#ffffff">7</text>
+<text x="1266" y="510" font-size="19" font-weight="700" fill="#17181b">4중 검수 (수치 + 사람)</text>
+<text x="1234" y="542.0" font-size="14.3" font-weight="400" text-anchor="start" fill="#17181b" letter-spacing="-0.3">• 1회차 PPL = exp(손실): 1.033 ~ 1.069</text>
+<text x="1234" y="566.0" font-size="14.3" font-weight="400" text-anchor="start" fill="#17181b" letter-spacing="-0.3">• 3회차 Kiwi BLEU: 0.233 ~ 0.314</text>
+<text x="1234" y="590.0" font-size="14.3" font-weight="400" text-anchor="start" fill="#17181b" letter-spacing="-0.3">• 자동 핵심 사실 점검: 15 / 15 (100%)</text>
+<text x="1234" y="614.0" font-size="14.3" font-weight="400" text-anchor="start" fill="#17181b" letter-spacing="-0.3">• 문장별 사람 검수: 평균 4.33 / 5.0 (Q2 만점)</text>
+<rect x="1234" y="634" width="282" height="28" rx="14.0" fill="#ffffff" stroke="#157347" stroke-width="1.3"/><text x="1375.0" y="652.8" font-size="13.2" font-weight="700" text-anchor="middle" fill="#157347">잔여 오류 2건도 원인·해결책까지 기록</text>
+<line x1="64" y1="706" x2="1536" y2="706" stroke="#c5c7cd" stroke-width="1.4"/>
+<text x="64" y="742" font-size="18.5" font-weight="700" fill="#3d526d">단계별 핵심 구현 요약 코드 (최종 노트북 실제 코드 발췌)</text>
+<rect x="64" y="762" width="350" height="344" rx="12" fill="#1b1d24" stroke="#17181b" stroke-width="2"/>
+<rect x="64" y="762" width="350" height="38" rx="10" fill="#17181b"/>
+<rect x="64" y="786" width="350" height="14" fill="#17181b"/>
+<text x="80" y="787" font-size="14.8" font-weight="700" fill="#ffffff">①·② 파싱 + 개체 꼬리표 + 청킹</text>
+<text x="80" y="824.0" font-size="11.4" font-family="SFMono-Regular,Menlo,Consolas,monospace" fill="#94a3b8" xml:space="preserve"># 전 연도 일괄 파싱 (CP949, 표 제외)</text>
+<text x="80" y="850.0" font-size="11.4" font-family="SFMono-Regular,Menlo,Consolas,monospace" fill="#e6e9f2" xml:space="preserve">soup = BeautifulSoup(html, &#x27;lxml&#x27;)</text>
+<text x="80" y="876.0" font-size="11.4" font-family="SFMono-Regular,Menlo,Consolas,monospace" fill="#e6e9f2" xml:space="preserve">for t in soup.find_all(&#x27;table&#x27;): t.decompose()</text>
+<text x="80" y="902.0" font-size="11.4" font-family="SFMono-Regular,Menlo,Consolas,monospace" fill="#e6e9f2" xml:space="preserve">header = extract_domain_entities(section)</text>
+<text x="80" y="928.0" font-size="11.4" font-family="SFMono-Regular,Menlo,Consolas,monospace" fill="#e6e9f2" xml:space="preserve"></text>
+<text x="80" y="954.0" font-size="11.4" font-family="SFMono-Regular,Menlo,Consolas,monospace" fill="#94a3b8" xml:space="preserve"># 토크나이저 기준 1200/150 겹침 분할</text>
+<text x="80" y="980.0" font-size="11.4" font-family="SFMono-Regular,Menlo,Consolas,monospace" fill="#e6e9f2" xml:space="preserve">splitter = RecursiveCharacterTextSplitter</text>
+<text x="80" y="1006.0" font-size="11.4" font-family="SFMono-Regular,Menlo,Consolas,monospace" fill="#e6e9f2" xml:space="preserve">  .from_huggingface_tokenizer(emb_tok,</text>
+<text x="80" y="1032.0" font-size="11.4" font-family="SFMono-Regular,Menlo,Consolas,monospace" fill="#e6e9f2" xml:space="preserve">    chunk_size=1200, chunk_overlap=150)</text>
+<text x="80" y="1058.0" font-size="11.4" font-family="SFMono-Regular,Menlo,Consolas,monospace" fill="#e6e9f2" xml:space="preserve">chunks = splitter.split_documents(docs)</text>
+<rect x="438" y="762" width="350" height="344" rx="12" fill="#1b1d24" stroke="#5836D7" stroke-width="2"/>
+<rect x="438" y="762" width="350" height="38" rx="10" fill="#5836D7"/>
+<rect x="438" y="786" width="350" height="14" fill="#5836D7"/>
+<text x="454" y="787" font-size="14.8" font-weight="700" fill="#ffffff">③·④ Milvus + Kiwi BM25 + RRF</text>
+<text x="454" y="824.0" font-size="11.4" font-family="SFMono-Regular,Menlo,Consolas,monospace" fill="#94a3b8" xml:space="preserve"># Kiwi 형태소 BM25 (조사·어미·기호 제외)</text>
+<text x="454" y="850.0" font-size="11.4" font-family="SFMono-Regular,Menlo,Consolas,monospace" fill="#e6e9f2" xml:space="preserve">tok = lambda s: [t.form for t in kiwi(s)</text>
+<text x="454" y="876.0" font-size="11.4" font-family="SFMono-Regular,Menlo,Consolas,monospace" fill="#e6e9f2" xml:space="preserve">  if not t.tag.startswith((&#x27;J&#x27;,&#x27;E&#x27;))]</text>
+<text x="454" y="902.0" font-size="11.4" font-family="SFMono-Regular,Menlo,Consolas,monospace" fill="#e6e9f2" xml:space="preserve">bm25 = BM25Okapi([tok(c) for c in chunks])</text>
+<text x="454" y="928.0" font-size="11.4" font-family="SFMono-Regular,Menlo,Consolas,monospace" fill="#e6e9f2" xml:space="preserve"></text>
+<text x="454" y="954.0" font-size="11.4" font-family="SFMono-Regular,Menlo,Consolas,monospace" fill="#94a3b8" xml:space="preserve"># Milvus Dense + RRF(k=60) 순위 합산</text>
+<text x="454" y="980.0" font-size="11.4" font-family="SFMono-Regular,Menlo,Consolas,monospace" fill="#e6e9f2" xml:space="preserve">dense = milvus.similarity_search(q, k=8)</text>
+<text x="454" y="1006.0" font-size="11.4" font-family="SFMono-Regular,Menlo,Consolas,monospace" fill="#e6e9f2" xml:space="preserve">sparse = bm25_top_k(q, k=8)</text>
+<text x="454" y="1032.0" font-size="11.4" font-family="SFMono-Regular,Menlo,Consolas,monospace" fill="#e6e9f2" xml:space="preserve">score[d] += 1/(60+r_d) + 1/(60+r_s)</text>
+<text x="454" y="1058.0" font-size="11.4" font-family="SFMono-Regular,Menlo,Consolas,monospace" fill="#e6e9f2" xml:space="preserve">clear_memory(embed_model)  # OOM 방지</text>
+<rect x="812" y="762" width="350" height="344" rx="12" fill="#1b1d24" stroke="#5836D7" stroke-width="2"/>
+<rect x="812" y="762" width="350" height="38" rx="10" fill="#5836D7"/>
+<rect x="812" y="786" width="350" height="14" fill="#5836D7"/>
+<text x="828" y="787" font-size="14.8" font-weight="700" fill="#ffffff">⑤ 리랭커 + 중복 제거 + 최신순</text>
+<text x="828" y="824.0" font-size="11.4" font-family="SFMono-Regular,Menlo,Consolas,monospace" fill="#94a3b8" xml:space="preserve"># Qwen3-Reranker-0.6B Yes/No 로짓 채점</text>
+<text x="828" y="850.0" font-size="11.4" font-family="SFMono-Regular,Menlo,Consolas,monospace" fill="#e6e9f2" xml:space="preserve">prob = softmax([no_logit, yes_logit])[1]</text>
+<text x="828" y="876.0" font-size="11.4" font-family="SFMono-Regular,Menlo,Consolas,monospace" fill="#e6e9f2" xml:space="preserve">passed = [d for d in docs if d.s&gt;=0.3][:6]</text>
+<text x="828" y="902.0" font-size="11.4" font-family="SFMono-Regular,Menlo,Consolas,monospace" fill="#e6e9f2" xml:space="preserve"></text>
+<text x="828" y="928.0" font-size="11.4" font-family="SFMono-Regular,Menlo,Consolas,monospace" fill="#94a3b8" xml:space="preserve"># 구연도 4-gram 70% 중복 제거 (문맥 -50%)</text>
+<text x="828" y="954.0" font-size="11.4" font-family="SFMono-Regular,Menlo,Consolas,monospace" fill="#e6e9f2" xml:space="preserve">if overlap_4gram(old, newer) &gt;= 0.70:</text>
+<text x="828" y="980.0" font-size="11.4" font-family="SFMono-Regular,Menlo,Consolas,monospace" fill="#e6e9f2" xml:space="preserve">    drop(old)</text>
+<text x="828" y="1006.0" font-size="11.4" font-family="SFMono-Regular,Menlo,Consolas,monospace" fill="#e6e9f2" xml:space="preserve"></text>
+<text x="828" y="1032.0" font-size="11.4" font-family="SFMono-Regular,Menlo,Consolas,monospace" fill="#94a3b8" xml:space="preserve"># 최신 연도를 [문서 1] 선두 배치</text>
+<text x="828" y="1058.0" font-size="11.4" font-family="SFMono-Regular,Menlo,Consolas,monospace" fill="#e6e9f2" xml:space="preserve">docs.sort(key=lambda d: (-d.year, d.cid))</text>
+<rect x="1186" y="762" width="350" height="344" rx="12" fill="#1b1d24" stroke="#157347" stroke-width="2"/>
+<rect x="1186" y="762" width="350" height="38" rx="10" fill="#157347"/>
+<rect x="1186" y="786" width="350" height="14" fill="#157347"/>
+<text x="1202" y="787" font-size="14.8" font-weight="700" fill="#ffffff">⑥·⑦ Qwen3-4B 생성 + PPL·BLEU</text>
+<text x="1202" y="824.0" font-size="11.4" font-family="SFMono-Regular,Menlo,Consolas,monospace" fill="#94a3b8" xml:space="preserve"># 리랭커 해제 후 Qwen3-4B 고정(Greedy) 생성</text>
+<text x="1202" y="850.0" font-size="11.4" font-family="SFMono-Regular,Menlo,Consolas,monospace" fill="#e6e9f2" xml:space="preserve">gen = pipeline(&#x27;text-generation&#x27;, model=llm,</text>
+<text x="1202" y="876.0" font-size="11.4" font-family="SFMono-Regular,Menlo,Consolas,monospace" fill="#e6e9f2" xml:space="preserve">  max_new_tokens=1024, do_sample=False)</text>
+<text x="1202" y="902.0" font-size="11.4" font-family="SFMono-Regular,Menlo,Consolas,monospace" fill="#e6e9f2" xml:space="preserve">ans = chat_llm.invoke(prompt_with_docs)</text>
+<text x="1202" y="928.0" font-size="11.4" font-family="SFMono-Regular,Menlo,Consolas,monospace" fill="#e6e9f2" xml:space="preserve"></text>
+<text x="1202" y="954.0" font-size="11.4" font-family="SFMono-Regular,Menlo,Consolas,monospace" fill="#94a3b8" xml:space="preserve"># 1·3회차 지표: PPL + Kiwi BLEU + 사실 점검</text>
+<text x="1202" y="980.0" font-size="11.4" font-family="SFMono-Regular,Menlo,Consolas,monospace" fill="#e6e9f2" xml:space="preserve">loss = llm(ids, labels=labels).loss.item()</text>
+<text x="1202" y="1006.0" font-size="11.4" font-family="SFMono-Regular,Menlo,Consolas,monospace" fill="#e6e9f2" xml:space="preserve">ppl  = float(np.exp(loss))</text>
+<text x="1202" y="1032.0" font-size="11.4" font-family="SFMono-Regular,Menlo,Consolas,monospace" fill="#e6e9f2" xml:space="preserve">bleu = evaluate.load(&#x27;bleu&#x27;).compute(</text>
+<text x="1202" y="1058.0" font-size="11.4" font-family="SFMono-Regular,Menlo,Consolas,monospace" fill="#e6e9f2" xml:space="preserve">  predictions=[ans], references=[[ref]])</text>
+</svg></figure>
+    <aside>파이프라인 전체 흐름과 단계별 핵심 요약 코드를 한 화면에 담았습니다.</aside>
+  </section>
+  <section id="knobs" aria-label="조정 요소와 과제 팁">
+    <figure><svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1640" viewBox="0 0 1600 1640" role="img" aria-label="조정 요소 16개, 4회차 코드 유사도, 개선 연구, 과제 수행 참고 정보" font-family="Noto Sans KR,Apple SD Gothic Neo,Malgun Gothic,sans-serif" stroke-linecap="round" stroke-linejoin="round"><title>조정 요소 16개, 4회차 코드 유사도, 개선 연구, 과제 수행 참고 정보</title>
+
+<rect x="0" y="0" width="1600" height="100%" fill="#f8f8f7"/>
+<g id="heading">
+  <rect x="64" y="42" width="38" height="38" rx="9" fill="#17181b"/>
+  <path d="M74 54h18M74 61h13M74 68h18" stroke="#ffffff" stroke-width="2.6"/>
+  <circle cx="93" cy="61" r="2.8" fill="#a78bfa"/>
+  <text x="118" y="72" font-size="33" font-weight="700" fill="#17181b" letter-spacing="-1.1">조정 요소 · 유사도 · 과제 팁</text>
+  <line x1="518" y1="45" x2="518" y2="75" stroke="#adafb5" stroke-width="1.7"/>
+  <text x="540" y="70" font-size="24" font-weight="700" fill="#4a4b50" letter-spacing="-0.6">값 변경 10개 + 작은 추가 6개 + 4회차 검수 + 제출 체크</text>
+  <text x="1536" y="70" font-size="17" font-weight="700" text-anchor="end" fill="#56585f">16개 조정·추가 요소 + 4회차 유사도 + 개선 연구 + 과제 제출 실전 체크</text>
+</g>
+<line x1="64" y1="98" x2="1536" y2="98" stroke="#d5d7dc" stroke-width="1.4"/>
+
+<rect x="64" y="120" width="760" height="752" rx="14" fill="#ffffff" stroke="#c5c7cd" stroke-width="1.6"/>
+<text x="90" y="156" font-size="20.5" font-weight="700" fill="#17181b">A. 숫자·옵션 값만 바꿔볼 수 있는 10개 요소</text>
+<text x="90" y="180" font-size="14.2" fill="#56585f">코드 구조를 건드리지 않고 CFG 사전의 값만 수정해 실험할 수 있는 항목</text>
+<rect x="86" y="196" width="716" height="32" rx="6" fill="#f1f2f4"/>
+<text x="134" y="217" font-size="13.5" font-weight="700" fill="#3d526d">설정 이름</text>
+<text x="310" y="217" font-size="13.5" font-weight="700" fill="#3d526d">기존 → 최종값</text>
+<text x="456" y="217" font-size="13.5" font-weight="700" fill="#3d526d">쉬운 설명 및 실제 효과</text>
+<circle cx="106" cy="260" r="13" fill="#5836D7"/><text x="106" y="265.2" font-size="15.5" font-weight="700" text-anchor="middle" fill="#ffffff">1</text>
+<text x="134" y="265" font-size="15" font-weight="700" fill="#17181b">chunk_size</text>
+<rect x="302" y="246" width="138" height="26" rx="13.0" fill="#f1edfd" stroke="none" stroke-width="1.3"/><text x="371.0" y="263.7" font-size="13" font-weight="700" text-anchor="middle" fill="#5836D7">512 → 1200</text>
+<text x="456" y="265" font-size="14" fill="#56585f">한 조각의 최대 토큰 수. 긴 소송 문단 끊김 방지</text>
+<line x1="86" y1="294" x2="802" y2="294" stroke="#ebedf0" stroke-width="1.2"/>
+<circle cx="106" cy="320" r="13" fill="#5836D7"/><text x="106" y="325.2" font-size="15.5" font-weight="700" text-anchor="middle" fill="#ffffff">2</text>
+<text x="134" y="325" font-size="15" font-weight="700" fill="#17181b">chunk_overlap</text>
+<rect x="302" y="306" width="138" height="26" rx="13.0" fill="#f1edfd" stroke="none" stroke-width="1.3"/><text x="371.0" y="323.7" font-size="13" font-weight="700" text-anchor="middle" fill="#5836D7">64 → 150</text>
+<text x="456" y="325" font-size="14" fill="#56585f">앞뒤 조각 겹침 크기. 경계 날짜·금액 유실 방지</text>
+<line x1="86" y1="354" x2="802" y2="354" stroke="#ebedf0" stroke-width="1.2"/>
+<circle cx="106" cy="380" r="13" fill="#5836D7"/><text x="106" y="385.2" font-size="15.5" font-weight="700" text-anchor="middle" fill="#ffffff">3</text>
+<text x="134" y="385" font-size="15" font-weight="700" fill="#17181b">each_k</text>
+<rect x="302" y="366" width="138" height="26" rx="13.0" fill="#f1edfd" stroke="none" stroke-width="1.3"/><text x="371.0" y="383.7" font-size="13" font-weight="700" text-anchor="middle" fill="#5836D7">5 → 8</text>
+<text x="456" y="385" font-size="14" fill="#56585f">뜻·단어 검색별 후보 수. 10년 치 누락 폭 축소</text>
+<line x1="86" y1="414" x2="802" y2="414" stroke="#ebedf0" stroke-width="1.2"/>
+<circle cx="106" cy="440" r="13" fill="#5836D7"/><text x="106" y="445.2" font-size="15.5" font-weight="700" text-anchor="middle" fill="#ffffff">4</text>
+<text x="134" y="445" font-size="15" font-weight="700" fill="#17181b">rrf_k</text>
+<rect x="302" y="426" width="138" height="26" rx="13.0" fill="#f1edfd" stroke="none" stroke-width="1.3"/><text x="371.0" y="443.7" font-size="13" font-weight="700" text-anchor="middle" fill="#5836D7">없음 → 60</text>
+<text x="456" y="445" font-size="14" fill="#56585f">순위 합산 완만도(paper_search 실증값). 상위 쏠림 완화</text>
+<line x1="86" y1="474" x2="802" y2="474" stroke="#ebedf0" stroke-width="1.2"/>
+<circle cx="106" cy="500" r="13" fill="#5836D7"/><text x="106" y="505.2" font-size="15.5" font-weight="700" text-anchor="middle" fill="#ffffff">5</text>
+<text x="134" y="505" font-size="15" font-weight="700" fill="#17181b">rerank_threshold</text>
+<rect x="302" y="486" width="138" height="26" rx="13.0" fill="#f1edfd" stroke="none" stroke-width="1.3"/><text x="371.0" y="503.7" font-size="13" font-weight="700" text-anchor="middle" fill="#5836D7">없음 → 0.3</text>
+<text x="456" y="505" font-size="14" fill="#56585f">재채점 하한선. Q2의 2020년 무관 문서 완전 차단</text>
+<line x1="86" y1="534" x2="802" y2="534" stroke="#ebedf0" stroke-width="1.2"/>
+<circle cx="106" cy="560" r="13" fill="#5836D7"/><text x="106" y="565.2" font-size="15.5" font-weight="700" text-anchor="middle" fill="#ffffff">6</text>
+<text x="134" y="565" font-size="15" font-weight="700" fill="#17181b">final_top_k</text>
+<rect x="302" y="546" width="138" height="26" rx="13.0" fill="#f1edfd" stroke="none" stroke-width="1.3"/><text x="371.0" y="563.7" font-size="13" font-weight="700" text-anchor="middle" fill="#5836D7">5 → 6</text>
+<text x="456" y="565" font-size="14" fill="#56585f">LLM에 넘길 최대 문서 수. Q1 전 연도 근거 확보</text>
+<line x1="86" y1="594" x2="802" y2="594" stroke="#ebedf0" stroke-width="1.2"/>
+<circle cx="106" cy="620" r="13" fill="#5836D7"/><text x="106" y="625.2" font-size="15.5" font-weight="700" text-anchor="middle" fill="#ffffff">7</text>
+<text x="134" y="625" font-size="15" font-weight="700" fill="#17181b">dedup_ratio</text>
+<rect x="302" y="606" width="138" height="26" rx="13.0" fill="#f1edfd" stroke="none" stroke-width="1.3"/><text x="371.0" y="623.7" font-size="13" font-weight="700" text-anchor="middle" fill="#5836D7">없음 → 0.70</text>
+<text x="456" y="625" font-size="14" fill="#56585f">구연도 4-gram 70% 겹침 제거. 문맥 45~50% 절감</text>
+<line x1="86" y1="654" x2="802" y2="654" stroke="#ebedf0" stroke-width="1.2"/>
+<circle cx="106" cy="680" r="13" fill="#5836D7"/><text x="106" y="685.2" font-size="15.5" font-weight="700" text-anchor="middle" fill="#ffffff">8</text>
+<text x="134" y="685" font-size="15" font-weight="700" fill="#17181b">max_new_tokens</text>
+<rect x="302" y="666" width="138" height="26" rx="13.0" fill="#f1edfd" stroke="none" stroke-width="1.3"/><text x="371.0" y="683.7" font-size="13" font-weight="700" text-anchor="middle" fill="#5836D7">768 → 1024</text>
+<text x="456" y="685" font-size="14" fill="#56585f">답변 최대 길이. 긴 Q1 답변 중간 절단 해소</text>
+<line x1="86" y1="714" x2="802" y2="714" stroke="#ebedf0" stroke-width="1.2"/>
+<circle cx="106" cy="740" r="13" fill="#5836D7"/><text x="106" y="745.2" font-size="15.5" font-weight="700" text-anchor="middle" fill="#ffffff">9</text>
+<text x="134" y="745" font-size="15" font-weight="700" fill="#17181b">do_sample / SEED</text>
+<rect x="302" y="726" width="138" height="26" rx="13.0" fill="#f1edfd" stroke="none" stroke-width="1.3"/><text x="371.0" y="743.7" font-size="13" font-weight="700" text-anchor="middle" fill="#5836D7">False / 42</text>
+<text x="456" y="745" font-size="14" fill="#56585f">무작위성 끄기. 다시 돌려도 같은 답변 유지</text>
+<line x1="86" y1="774" x2="802" y2="774" stroke="#ebedf0" stroke-width="1.2"/>
+<circle cx="106" cy="800" r="13" fill="#5836D7"/><text x="106" y="805.2" font-size="13.5" font-weight="700" text-anchor="middle" fill="#ffffff">10</text>
+<text x="134" y="805" font-size="15" font-weight="700" fill="#17181b">enable_thinking</text>
+<rect x="302" y="786" width="138" height="26" rx="13.0" fill="#f1edfd" stroke="none" stroke-width="1.3"/><text x="371.0" y="803.7" font-size="13" font-weight="700" text-anchor="middle" fill="#5836D7">False (/no_think)</text>
+<text x="456" y="805" font-size="14" fill="#56585f">긴 속생각 생략. CoT 대비 1.6배 빠르고 BLEU 높음</text>
+<rect x="850" y="120" width="686" height="752" rx="14" fill="#ffffff" stroke="#c5c7cd" stroke-width="1.6"/>
+<text x="876" y="156" font-size="20.5" font-weight="700" fill="#17181b">B. 크게 바꾸지 않고 추가할 수 있는 6개 요소</text>
+<text x="876" y="180" font-size="14.2" fill="#56585f">4회차 뼈대는 그대로 두고 함수 10~20줄만 얹어 정확도를 끌어올린 장치</text>
+<rect x="874" y="200" width="638" height="94" rx="10" fill="#f1f2f4" stroke="#dcdfe5" stroke-width="1.3"/>
+<circle cx="902" cy="231" r="14" fill="#3d526d"/><text x="902" y="236.2" font-size="13.5" font-weight="700" text-anchor="middle" fill="#ffffff">11</text>
+<text x="928" y="236" font-size="16" font-weight="700" fill="#17181b">Kiwi 형태소 분석기 (1~2회차 연계)</text>
+<rect x="1316" y="216" width="180" height="24" rx="12.0" fill="#ffffff" stroke="#c5c7cd" stroke-width="1.3"/><text x="1406.0" y="232.3" font-size="12" font-weight="700" text-anchor="middle" fill="#3d526d">BM25·BLEU 토크나이저 교체</text>
+<text x="928" y="268" font-size="14" fill="#56585f">한국어 조사(&#x27;소송이/소송을&#x27;)를 떼어내 핵심 명사·동사만 맞춤</text>
+<rect x="874" y="308" width="638" height="94" rx="10" fill="#f1f2f4" stroke="#dcdfe5" stroke-width="1.3"/>
+<circle cx="902" cy="339" r="14" fill="#3d526d"/><text x="902" y="344.2" font-size="13.5" font-weight="700" text-anchor="middle" fill="#ffffff">12</text>
+<text x="928" y="344" font-size="16" font-weight="700" fill="#17181b">재무·법률 개체 꼬리표 (dag.snu.ac.kr/ner)</text>
+<rect x="1316" y="324" width="180" height="24" rx="12.0" fill="#ffffff" stroke="#c5c7cd" stroke-width="1.3"/><text x="1406.0" y="340.3" font-size="12" font-weight="700" text-anchor="middle" fill="#3d526d">파싱 직후 메타데이터 1줄</text>
+<text x="928" y="376" font-size="14" fill="#56585f">리스 수익·비용, 기관, 통화처럼 놓치기 쉬운 숫자를 조각 맨 위에 고정</text>
+<rect x="874" y="416" width="638" height="94" rx="10" fill="#f1f2f4" stroke="#dcdfe5" stroke-width="1.3"/>
+<circle cx="902" cy="447" r="14" fill="#3d526d"/><text x="902" y="452.2" font-size="13.5" font-weight="700" text-anchor="middle" fill="#ffffff">13</text>
+<text x="928" y="452" font-size="16" font-weight="700" fill="#17181b">최신 연도 우선 배치 (sort=recent)</text>
+<rect x="1316" y="432" width="180" height="24" rx="12.0" fill="#ffffff" stroke="#c5c7cd" stroke-width="1.3"/><text x="1406.0" y="448.3" font-size="12" font-weight="700" text-anchor="middle" fill="#3d526d">문맥 조립 직전 정렬 1줄</text>
+<text x="928" y="484" font-size="14" fill="#56585f">2018년 합의 종결·2025년 주가를 [문서 1]에 두어 최신 결론 누락 차단</text>
+<rect x="874" y="524" width="638" height="94" rx="10" fill="#f1f2f4" stroke="#dcdfe5" stroke-width="1.3"/>
+<circle cx="902" cy="555" r="14" fill="#3d526d"/><text x="902" y="560.2" font-size="13.5" font-weight="700" text-anchor="middle" fill="#ffffff">14</text>
+<text x="928" y="560" font-size="16" font-weight="700" fill="#17181b">단계별 모델 메모리 비우기</text>
+<rect x="1316" y="540" width="180" height="24" rx="12.0" fill="#ffffff" stroke="#c5c7cd" stroke-width="1.3"/><text x="1406.0" y="556.3" font-size="12" font-weight="700" text-anchor="middle" fill="#3d526d">del + empty_cache()</text>
+<text x="928" y="592" font-size="14" fill="#56585f">임베딩→리랭커→생성 모델을 하나씩만 올려 91분 OOM 중단 완전 해소</text>
+<rect x="874" y="632" width="638" height="94" rx="10" fill="#f1f2f4" stroke="#dcdfe5" stroke-width="1.3"/>
+<circle cx="902" cy="663" r="14" fill="#3d526d"/><text x="902" y="668.2" font-size="13.5" font-weight="700" text-anchor="middle" fill="#ffffff">15</text>
+<text x="928" y="668" font-size="16" font-weight="700" fill="#17181b">전 연도 공통 HTML 정제기</text>
+<rect x="1316" y="648" width="180" height="24" rx="12.0" fill="#ffffff" stroke="#c5c7cd" stroke-width="1.3"/><text x="1406.0" y="664.3" font-size="12" font-weight="700" text-anchor="middle" fill="#3d526d">CP949 + 주석 정규식</text>
+<text x="928" y="700" font-size="14" fill="#56585f">연도별 예외 함수 없이 2016~2025년 10개 파일을 한 규칙으로 일괄 파싱</text>
+<rect x="874" y="740" width="638" height="94" rx="10" fill="#f1f2f4" stroke="#dcdfe5" stroke-width="1.3"/>
+<circle cx="902" cy="771" r="14" fill="#3d526d"/><text x="902" y="776.2" font-size="13.5" font-weight="700" text-anchor="middle" fill="#ffffff">16</text>
+<text x="928" y="776" font-size="16" font-weight="700" fill="#17181b">근거 엄수 프롬프트 경계(```) + 출처</text>
+<rect x="1316" y="756" width="180" height="24" rx="12.0" fill="#ffffff" stroke="#c5c7cd" stroke-width="1.3"/><text x="1406.0" y="772.3" font-size="12" font-weight="700" text-anchor="middle" fill="#3d526d">시스템 지시문 4줄 보강</text>
+<text x="928" y="808" font-size="14" fill="#56585f">문서 밖 추측을 막고 문장마다 [문서 N] 출처를 달아 검수 속도 향상</text>
+<rect x="64" y="894" width="760" height="492" rx="14" fill="#ffffff" stroke="#17181b" stroke-width="2"/>
+<text x="90" y="932" font-size="20.5" font-weight="700" fill="#17181b">C. 4회차 수업 코드와 유사도 검수 결과</text>
+<rect x="626" y="908" width="174" height="30" rx="15.0" fill="#eaf7f0" stroke="#157347" stroke-width="1.3"/><text x="713.0" y="927.9" font-size="13.5" font-weight="700" text-anchor="middle" fill="#157347">핵심 API·모델 94.4%</text>
+<text x="90" y="964.0" font-size="14" font-weight="400" text-anchor="start" fill="#56585f" letter-spacing="-0.3">• 핵심 RAG 도구·모델 18개 중 17개 일치(94.4%): 3개 Qwen3 모델·BeautifulSoup·Milvus·BM25·Reranker 동일</text>
+<text x="90" y="985.0" font-size="14" font-weight="400" text-anchor="start" fill="#56585f" letter-spacing="-0.3">• 단순 줄 일치율(5.2%)이 낮은 이유: 4회차(38셀)엔 XML/RSS·단일문서 기초가 많고, 최종본은 7셀로 압축</text>
+<rect x="86" y="1016" width="716" height="30" rx="5" fill="#f1f2f4"/>
+<text x="98" y="1036" font-size="13" font-weight="700" fill="#3d526d">단계</text>
+<text x="190" y="1036" font-size="13" font-weight="700" fill="#3d526d">4회차 수업과 같은 뼈대</text>
+<text x="500" y="1036" font-size="13" font-weight="700" fill="#3d526d">판정</text>
+<text x="580" y="1036" font-size="13" font-weight="700" fill="#3d526d">바꾼 부분</text>
+<text x="98" y="1072" font-size="13.8" font-weight="700" fill="#17181b">HTML 파싱</text>
+<text x="190" y="1072" font-size="13.2" fill="#56585f">BeautifulSoup + lxml + cp949 + clean_text</text>
+<text x="500" y="1072" font-size="13.2" font-weight="700" fill="#157347">동일 유지</text>
+<text x="580" y="1072" font-size="13" fill="#17181b">10개년 일괄 루프·개체 꼬리표만 확장</text>
+<line x1="86" y1="1094" x2="802" y2="1094" stroke="#ebedf0" stroke-width="1"/>
+<text x="98" y="1114" font-size="13.8" font-weight="700" fill="#17181b">청킹</text>
+<text x="190" y="1114" font-size="13.2" fill="#56585f">RecursiveCharacterTextSplitter (HF 토크나이저)</text>
+<text x="500" y="1114" font-size="13.2" font-weight="700" fill="#157347">동일 유지</text>
+<text x="580" y="1114" font-size="13" fill="#17181b">512/64 → 1200/150 값만 조정</text>
+<line x1="86" y1="1136" x2="802" y2="1136" stroke="#ebedf0" stroke-width="1"/>
+<text x="98" y="1156" font-size="13.8" font-weight="700" fill="#17181b">임베딩·DB</text>
+<text x="190" y="1156" font-size="13.2" fill="#56585f">Qwen3-Embedding-0.6B + Milvus Lite (COSINE)</text>
+<text x="500" y="1156" font-size="13.2" font-weight="700" fill="#157347">동일 유지</text>
+<text x="580" y="1156" font-size="13" fill="#17181b">인덱싱 후 메모리 해제 1줄 추가</text>
+<line x1="86" y1="1178" x2="802" y2="1178" stroke="#ebedf0" stroke-width="1"/>
+<text x="98" y="1198" font-size="13.8" font-weight="700" fill="#17181b">Sparse·결합</text>
+<text x="190" y="1198" font-size="13.2" fill="#56585f">BM25Okapi + 하이브리드 후보 수집</text>
+<text x="500" y="1198" font-size="13.2" font-weight="700" fill="#5836D7">부분 보강</text>
+<text x="580" y="1198" font-size="13" fill="#17181b">Kiwi 형태소 + RRF(k=60) 순위 합산</text>
+<line x1="86" y1="1220" x2="802" y2="1220" stroke="#ebedf0" stroke-width="1"/>
+<text x="98" y="1240" font-size="13.8" font-weight="700" fill="#17181b">리랭킹</text>
+<text x="190" y="1240" font-size="13.2" fill="#56585f">Qwen3-Reranker-0.6B (Yes/No 로짓·threshold)</text>
+<text x="500" y="1240" font-size="13.2" font-weight="700" fill="#157347">동일 유지</text>
+<text x="580" y="1240" font-size="13" fill="#17181b">구연도 70% 중복 제거·최신순 정렬 추가</text>
+<line x1="86" y1="1262" x2="802" y2="1262" stroke="#ebedf0" stroke-width="1"/>
+<text x="98" y="1282" font-size="13.8" font-weight="700" fill="#17181b">답변 생성</text>
+<text x="190" y="1282" font-size="13.2" fill="#56585f">Qwen3-4B (pipeline, do_sample=False)</text>
+<text x="500" y="1282" font-size="13.2" font-weight="700" fill="#157347">동일 유지</text>
+<text x="580" y="1282" font-size="13" fill="#17181b">max_new=1024 + 근거 엄수 프롬프트</text>
+<line x1="86" y1="1304" x2="802" y2="1304" stroke="#ebedf0" stroke-width="1"/>
+<text x="98" y="1324" font-size="13.8" font-weight="700" fill="#17181b">정량 평가</text>
+<text x="190" y="1324" font-size="13.2" fill="#56585f">4회차 없음 (1·3회차 수업 코드 연결)</text>
+<text x="500" y="1324" font-size="13.2" font-weight="700" fill="#3d526d">신규 추가</text>
+<text x="580" y="1324" font-size="13" fill="#17181b">np.exp PPL · Kiwi BLEU · 사실 15개</text>
+<rect x="850" y="894" width="686" height="492" rx="14" fill="#fef6e7" stroke="#b45309" stroke-width="2"/>
+<text x="876" y="932" font-size="20.5" font-weight="700" fill="#17181b">D. 조금 더 바꿔볼 개선점 연구 (근본 원인 기반)</text>
+<text x="876" y="956" font-size="14" fill="#56585f">남은 2건의 미세 오류와 1건의 미확인 항목을 최소 수정으로 해결하는 방안</text>
+<rect x="874" y="974" width="638" height="140" rx="10" fill="#ffffff" stroke="#e6c89a" stroke-width="1.3"/>
+<text x="892" y="998" font-size="14.8" font-weight="700" fill="#b45309">개선 1 · Q3 환율 5% 숫자 전이 해결 (가장 효과 큼)</text>
+<text x="892" y="1022.0" font-size="12.8" font-weight="400" text-anchor="start" fill="#17181b" letter-spacing="-0.3">원인: 2025년 원문 표에 실제 숫자(USD 171,804 / EUR -21,281)가 있으나</text>
+<text x="892" y="1042.5" font-size="12.8" font-weight="400" text-anchor="start" fill="#17181b" letter-spacing="-0.3">  &lt;table&gt; 일괄 삭제로 본문이 비어 모델이 주가 숫자(41,300)를 옮겨 적음.</text>
+<text x="892" y="1063.0" font-size="12.8" font-weight="400" text-anchor="start" fill="#17181b" letter-spacing="-0.3">수정: 10행 이하 민감도 표만 1줄 텍스트로 살리거나 &#x27;표 생략 시 수치 미기재&#x27; 지시.</text>
+<text x="892" y="1083.5" font-size="12.8" font-weight="400" text-anchor="start" fill="#17181b" letter-spacing="-0.3">한계: 큰 재무제표 표까지 살리면 청크가 폭증하므로 10행 이하 조건 필수.</text>
+<rect x="874" y="1128" width="638" height="120" rx="10" fill="#ffffff" stroke="#e6c89a" stroke-width="1.3"/>
+<text x="892" y="1152" font-size="14.8" font-weight="700" fill="#b45309">개선 2 · Q1 2017년 보고서의 2018.1.11 날짜 섞임 해결</text>
+<text x="892" y="1176.0" font-size="12.8" font-weight="400" text-anchor="start" fill="#17181b" letter-spacing="-0.3">원인: 2017년 보고서 끝 문장(&#x27;2018.1.11 심리… 예측 불가&#x27;)이 2018년 종결과 합쳐짐.</text>
+<text x="892" y="1196.5" font-size="12.8" font-weight="400" text-anchor="start" fill="#17181b" letter-spacing="-0.3">수정: 헤더에 &#x27;[2017년 말 기준]&#x27;을 명시하고, &#x27;종결 확인 시 구연도 예측 불가 제외&#x27;</text>
+<text x="892" y="1217.0" font-size="12.8" font-weight="400" text-anchor="start" fill="#17181b" letter-spacing="-0.3">  규칙 1줄 추가. (한계: 4B 모델은 지시가 길어지면 흔들려 1~2줄로 제한)</text>
+<rect x="874" y="1262" width="638" height="100" rx="10" fill="#ffffff" stroke="#e6c89a" stroke-width="1.3"/>
+<text x="892" y="1286" font-size="14.8" font-weight="700" fill="#b45309">개선 3 · 가중 RRF 실험 + 2회 연속 재현성 확인 (미확인)</text>
+<text x="892" y="1310.0" font-size="12.8" font-weight="400" text-anchor="start" fill="#17181b" letter-spacing="-0.3">원인: 숫자·고유명사 질의는 BM25 비중(0.6:0.4)을 높일 여지가 있고, 현재 1회 완주만 확인.</text>
+<text x="892" y="1330.5" font-size="12.8" font-weight="400" text-anchor="start" fill="#17181b" letter-spacing="-0.3">수정: 제출 전 같은 환경에서 2회 연속 실행해 출력 일치 확인(현재 1회 9분44초 완주).</text>
+<rect x="64" y="1408" width="1472" height="196" rx="14" fill="#eef2f6" stroke="#3d526d" stroke-width="2"/>
+<text x="90" y="1444" font-size="20" font-weight="700" fill="#17181b">E. 과제 수행 · 재실행 · 제출 시 꼭 참고할 실전 체크리스트</text>
+<rect x="90" y="1462" width="460" height="122" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/>
+<text x="106" y="1486" font-size="14.8" font-weight="700" fill="#3d526d">1. 필수 요건 6가지 (실습 설명 기준)</text>
+<text x="106" y="1510.0" font-size="12.8" font-weight="400" text-anchor="start" fill="#17181b" letter-spacing="-0.3">• 연도별 분기 없는 단일 파싱 함수로 10개년 일괄 처리</text>
+<text x="106" y="1529.5" font-size="12.8" font-weight="400" text-anchor="start" fill="#17181b" letter-spacing="-0.3">• Sliding Window 청킹 + Dense·BM25 Hybrid + Milvus Lite</text>
+<text x="106" y="1549.0" font-size="12.8" font-weight="400" text-anchor="start" fill="#17181b" letter-spacing="-0.3">• 임베딩·리랭커·생성 3모델 + 모범답안·PPL/BLEU·조원 5점 평가</text>
+<text x="106" y="1568.5" font-size="12.8" font-weight="400" text-anchor="start" fill="#17181b" letter-spacing="-0.3">• 모든 코드 셀 역할 설명(주석/마크다운) + 출력 포함 제출</text>
+<rect x="568" y="1462" width="460" height="122" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/>
+<text x="584" y="1486" font-size="14.8" font-weight="700" fill="#3d526d">2. Google Colab 재실행 팁 (OOM 방지)</text>
+<text x="584" y="1510.0" font-size="12.8" font-weight="400" text-anchor="start" fill="#17181b" letter-spacing="-0.3">• 런타임 유형을 GPU(T4, VRAM 15GB 이상)로 변경 후 실행</text>
+<text x="584" y="1529.5" font-size="12.8" font-weight="400" text-anchor="start" fill="#17181b" letter-spacing="-0.3">• 1번 셀의 %pip install 주석을 해제해 패키지 설치·재시작</text>
+<text x="584" y="1549.0" font-size="12.8" font-weight="400" text-anchor="start" fill="#17181b" letter-spacing="-0.3">• 삼성전자_감사보고서.zip을 작업 폴더에 업로드</text>
+<text x="584" y="1568.5" font-size="12.8" font-weight="400" text-anchor="start" fill="#17181b" letter-spacing="-0.3">• 단계별 clear_memory() 적용으로 T4에서도 메모리 초과 방지</text>
+<rect x="1046" y="1462" width="460" height="122" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/>
+<text x="1062" y="1486" font-size="14.8" font-weight="700" fill="#3d526d">3. 최종 제출 규칙 및 조원 확인 사항</text>
+<text x="1062" y="1510.0" font-size="12.8" font-weight="400" text-anchor="start" fill="#17181b" letter-spacing="-0.3">• 9장(조원 평가)의 5점 만점 점수와 이유를 조원과 최종 확정</text>
+<text x="1062" y="1529.5" font-size="12.8" font-weight="400" text-anchor="start" fill="#17181b" letter-spacing="-0.3">• 파일명: [조 번호]_[조원1 이름]_[조원2 이름]_….ipynb</text>
+<text x="1062" y="1549.0" font-size="12.8" font-weight="400" text-anchor="start" fill="#17181b" letter-spacing="-0.3">• 제출처: 조장이 toscour345@snu.ac.kr 로 이메일 제출</text>
+<text x="1062" y="1568.5" font-size="12.8" font-weight="400" text-anchor="start" fill="#17181b" letter-spacing="-0.3">• 기한: 12/23(수) → 12/24(목) 넘어가는 자정 (재실행 출력 일치 확인)</text>
+</svg></figure>
+    <aside>값 변경 10개, 작은 추가 6개, 4회차 수업 코드 대조 결과, 남은 개선점, 과제 제출 체크리스트입니다.</aside>
+  </section>
+  <section id="timeline" aria-label="시계열 진행 과정과 근거 14개">
+    <figure><svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1660" viewBox="0 0 1600 1660" role="img" aria-label="시계열 구현 과정과 검색해야 할 핵심 근거 14개 상세 기준" font-family="Noto Sans KR,Apple SD Gothic Neo,Malgun Gothic,sans-serif" stroke-linecap="round" stroke-linejoin="round"><title>시계열 구현 과정과 검색해야 할 핵심 근거 14개 상세 기준</title>
+
+<rect x="0" y="0" width="1600" height="100%" fill="#f8f8f7"/>
+<g id="heading">
+  <rect x="64" y="42" width="38" height="38" rx="9" fill="#17181b"/>
+  <path d="M74 54h18M74 61h13M74 68h18" stroke="#ffffff" stroke-width="2.6"/>
+  <circle cx="93" cy="61" r="2.8" fill="#a78bfa"/>
+  <text x="118" y="72" font-size="33" font-weight="700" fill="#17181b" letter-spacing="-1.1">시계열 구현 과정 · 근거 14개</text>
+  <line x1="518" y1="45" x2="518" y2="75" stroke="#adafb5" stroke-width="1.7"/>
+  <text x="540" y="70" font-size="24" font-weight="700" fill="#4a4b50" letter-spacing="-0.6">찾아야 할 근거 상세 기준과 1~5단계 변화</text>
+  <text x="1536" y="70" font-size="17" font-weight="700" text-anchor="end" fill="#56585f">찾아야 할 핵심 근거 14개 기준 + 1단계부터 최종안까지 변화</text>
+</g>
+<line x1="64" y1="98" x2="1536" y2="98" stroke="#d5d7dc" stroke-width="1.4"/>
+
+<rect x="64" y="118" width="1472" height="248" rx="14" fill="#ffffff" stroke="#c5c7cd" stroke-width="1.6"/>
+<text x="94" y="152" font-size="19.5" font-weight="700" fill="#17181b">단계별 점수 변화 (근거 찾기 14개 · 자동 사실 체크 15개)</text>
+<rect x="1150" y="136" width="16" height="16" rx="3" fill="#94a3b8"/><text x="1174" y="150" font-size="15" font-weight="700" fill="#56585f">근거 회수 (/14)</text>
+<rect x="1310" y="136" width="16" height="16" rx="3" fill="#5836D7"/><text x="1334" y="150" font-size="15" font-weight="700" fill="#56585f">자동 사실 (/15)</text>
+<line x1="120" y1="318.0" x2="1496" y2="318.0" stroke="#e5e7eb" stroke-width="1.3" stroke-dasharray="4 4"/>
+<text x="108" y="323.0" font-size="13.5" text-anchor="end" fill="#56585f">0%</text>
+<line x1="120" y1="253.0" x2="1496" y2="253.0" stroke="#e5e7eb" stroke-width="1.3" stroke-dasharray="4 4"/>
+<text x="108" y="258.0" font-size="13.5" text-anchor="end" fill="#56585f">50%</text>
+<line x1="120" y1="188.0" x2="1496" y2="188.0" stroke="#e5e7eb" stroke-width="1.3" stroke-dasharray="4 4"/>
+<text x="108" y="193.0" font-size="13.5" text-anchor="end" fill="#56585f">100%</text>
+<rect x="174" y="234.4" width="40" height="83.6" rx="5" fill="#94a3b8"/>
+<text x="194" y="226.4" font-size="14" font-weight="700" text-anchor="middle" fill="#3d526d">9/14</text>
+<rect x="224" y="283.3" width="40" height="34.7" rx="5" fill="#5836D7"/>
+<text x="244" y="275.3" font-size="14" font-weight="700" text-anchor="middle" fill="#5836D7">4/15</text>
+<text x="220" y="340" font-size="15" font-weight="700" text-anchor="middle" fill="#17181b">1단계 · 기본 설정</text>
+<text x="220" y="357" font-size="12.8" text-anchor="middle" fill="#56585f">4회차 기본값 적용</text>
+<rect x="456" y="206.6" width="40" height="111.4" rx="5" fill="#94a3b8"/>
+<text x="476" y="198.6" font-size="14" font-weight="700" text-anchor="middle" fill="#3d526d">12/14</text>
+<rect x="506" y="248.7" width="40" height="69.3" rx="5" fill="#5836D7"/>
+<text x="526" y="240.7" font-size="14" font-weight="700" text-anchor="middle" fill="#5836D7">8/15</text>
+<text x="502" y="340" font-size="15" font-weight="700" text-anchor="middle" fill="#17181b">2단계 · 청크·컷 조정</text>
+<text x="502" y="357" font-size="12.8" text-anchor="middle" fill="#56585f">2020년 잡음 제거</text>
+<rect x="738" y="188.0" width="40" height="130.0" rx="5" fill="#94a3b8"/>
+<text x="758" y="180.0" font-size="14" font-weight="700" text-anchor="middle" fill="#3d526d">14/14</text>
+<rect x="788" y="231.3" width="40" height="86.7" rx="5" fill="#5836D7"/>
+<text x="808" y="223.3" font-size="14" font-weight="700" text-anchor="middle" fill="#5836D7">10/15</text>
+<text x="784" y="340" font-size="15" font-weight="700" text-anchor="middle" fill="#17181b">3단계 · 형태소·1200</text>
+<text x="784" y="357" font-size="12.8" text-anchor="middle" fill="#56585f">근거 100%·단독 적재</text>
+<rect x="1020" y="188.0" width="40" height="130.0" rx="5" fill="#94a3b8"/>
+<text x="1040" y="180.0" font-size="14" font-weight="700" text-anchor="middle" fill="#3d526d">14/14</text>
+<rect x="1070" y="188.0" width="40" height="130.0" rx="5" fill="#5836D7"/>
+<text x="1090" y="180.0" font-size="14" font-weight="700" text-anchor="middle" fill="#5836D7">15/15</text>
+<text x="1066" y="340" font-size="15" font-weight="700" text-anchor="middle" fill="#17181b">4단계 · 중복제거·비교</text>
+<text x="1066" y="357" font-size="12.8" text-anchor="middle" fill="#56585f">사실 100%·오류 3건 발견</text>
+<rect x="1302" y="188.0" width="40" height="130.0" rx="5" fill="#94a3b8"/>
+<text x="1322" y="180.0" font-size="14" font-weight="700" text-anchor="middle" fill="#3d526d">14/14</text>
+<rect x="1352" y="188.0" width="40" height="130.0" rx="5" fill="#157347"/>
+<text x="1372" y="180.0" font-size="14" font-weight="700" text-anchor="middle" fill="#157347">15/15</text>
+<text x="1348" y="340" font-size="15" font-weight="700" text-anchor="middle" fill="#17181b">5단계 · 최종안</text>
+<text x="1348" y="357" font-size="12.8" text-anchor="middle" fill="#56585f">Q2 만점 · 평균 4.33/5</text>
+<rect x="64" y="386" width="1472" height="492" rx="14" fill="#ffffff" stroke="#5836D7" stroke-width="2"/>
+<text x="90" y="422" font-size="19.5" font-weight="700" fill="#17181b">A. 검색 단계에서 반드시 찾아야 할 핵심 근거 14개 상세 기준</text>
+<text x="90" y="446" font-size="13.8" fill="#56585f">위 차트의 '근거 회수 (/14)'는 아래 14개 필수 근거가 리랭킹된 참고 문서 묶음 안에 들어 있는지(또는 잡음이 없는지) 자동 검사한 기준입니다.</text>
+<rect x="90" y="464" width="462" height="354" rx="10" fill="#f1f2f4" stroke="#d5d7dc" stroke-width="1.3"/>
+<rect x="104" y="476" width="178" height="26" rx="13.0" fill="#5836D7" stroke="none" stroke-width="1.3"/><text x="193.0" y="493.6" font-size="12.8" font-weight="700" text-anchor="middle" fill="#ffffff">Q1 · Apple 특허 소송 (6개)</text>
+<text x="538" y="494" font-size="12" font-weight="700" text-anchor="end" fill="#3d526d">2017·2018년 주석 19 다. 소송 등</text>
+<circle cx="116" cy="529" r="11" fill="#5836D7"/><text x="116" y="534.2" font-size="15.5" font-weight="700" text-anchor="middle" fill="#ffffff">1</text>
+<text x="134" y="527" font-size="13.2" font-weight="700" fill="#17181b">2012.8.24 배심원 평결</text>
+<text x="134" y="544" font-size="12" fill="#56585f">&quot;2012년 8월 24일&quot; · 디자인·기술특허 일부 침해(시작 시점)</text>
+<line x1="104" y1="554" x2="538" y2="554" stroke="#e2e5eb" stroke-width="1"/>
+<circle cx="116" cy="573" r="11" fill="#5836D7"/><text x="116" y="578.2" font-size="15.5" font-weight="700" text-anchor="middle" fill="#ffffff">2</text>
+<text x="134" y="571" font-size="13.2" font-weight="700" fill="#17181b">2014.3.6 1심 판결</text>
+<text x="134" y="588" font-size="12" fill="#56585f">&quot;2014년 3월 6일&quot; · 판매금지 기각, 배상액 확정 1심 선고</text>
+<line x1="104" y1="598" x2="538" y2="598" stroke="#e2e5eb" stroke-width="1"/>
+<circle cx="116" cy="617" r="11" fill="#5836D7"/><text x="116" y="622.2" font-size="15.5" font-weight="700" text-anchor="middle" fill="#ffffff">3</text>
+<text x="134" y="615" font-size="13.2" font-weight="700" fill="#17181b">2016.12.6 대법원 인용</text>
+<text x="134" y="632" font-size="12" fill="#56585f">&quot;2016년 12월 6일&quot; · 디자인 상고 인용 및 항소심 환송</text>
+<line x1="104" y1="642" x2="538" y2="642" stroke="#e2e5eb" stroke-width="1"/>
+<circle cx="116" cy="661" r="11" fill="#5836D7"/><text x="116" y="666.2" font-size="15.5" font-weight="700" text-anchor="middle" fill="#ffffff">4</text>
+<text x="134" y="659" font-size="13.2" font-weight="700" fill="#17181b">2017.11.6 대법원 기각</text>
+<text x="134" y="676" font-size="12" fill="#56585f">&quot;2017년 11월 6일&quot; · 2차 기술특허 상고 기각(긴 문단 후반)</text>
+<line x1="104" y1="686" x2="538" y2="686" stroke="#e2e5eb" stroke-width="1"/>
+<circle cx="116" cy="705" r="11" fill="#5836D7"/><text x="116" y="710.2" font-size="15.5" font-weight="700" text-anchor="middle" fill="#ffffff">5</text>
+<text x="134" y="703" font-size="13.2" font-weight="700" fill="#17181b">2014.8 미국 외 취하</text>
+<text x="134" y="720" font-size="12" fill="#56585f">&quot;미국 외&quot; + &quot;취하&quot; · 미국 외 모든 국가 소송 합의 취하</text>
+<line x1="104" y1="730" x2="538" y2="730" stroke="#e2e5eb" stroke-width="1"/>
+<circle cx="116" cy="749" r="11" fill="#5836D7"/><text x="116" y="754.2" font-size="15.5" font-weight="700" text-anchor="middle" fill="#ffffff">6</text>
+<text x="134" y="747" font-size="13.2" font-weight="700" fill="#17181b">2018년 합의 종결</text>
+<text x="134" y="764" font-size="12" fill="#56585f">&quot;2018년 감사보고서&quot; + &quot;합의에 따라 종결&quot; · 최종 결과</text>
+<rect x="104" y="784" width="434" height="24" rx="6" fill="#f1edfd"/>
+<text x="114" y="800" font-size="11.8" font-weight="700" fill="#5836D7">변화: 1단계(512토큰) 4~6번 누락 → 3단계(1200·k=6)에서 6/6 달성</text>
+<rect x="570" y="464" width="462" height="354" rx="10" fill="#f1f2f4" stroke="#d5d7dc" stroke-width="1.3"/>
+<rect x="584" y="476" width="182" height="26" rx="13.0" fill="#157347" stroke="none" stroke-width="1.3"/><text x="675.0" y="493.6" font-size="12.8" font-weight="700" text-anchor="middle" fill="#ffffff">Q2 · 해지불능운용리스 (4개)</text>
+<text x="1018" y="494" font-size="12" font-weight="700" text-anchor="end" fill="#3d526d">2017~2019년 주석 18·19</text>
+<circle cx="596" cy="531" r="11.5" fill="#157347"/><text x="596" y="536.2" font-size="15.5" font-weight="700" text-anchor="middle" fill="#ffffff">7</text>
+<text x="615" y="530" font-size="13.5" font-weight="700" fill="#17181b">2017년 리스 수익·비용</text>
+<text x="615" y="548" font-size="12.2" font-weight="700" fill="#3d526d">&quot;148,509&quot; + &quot;43,627&quot; (2017년 주석 19 나. 리스계약)</text>
+<text x="615" y="565" font-size="12" fill="#56585f">수익 148,509 &gt; 비용 43,627백만원 대조 근거</text>
+<line x1="584" y1="575" x2="1018" y2="575" stroke="#e2e5eb" stroke-width="1"/>
+<circle cx="596" cy="596" r="11.5" fill="#157347"/><text x="596" y="601.2" font-size="15.5" font-weight="700" text-anchor="middle" fill="#ffffff">8</text>
+<text x="615" y="595" font-size="13.5" font-weight="700" fill="#17181b">2018년 리스 수익·비용</text>
+<text x="615" y="613" font-size="12.2" font-weight="700" fill="#3d526d">&quot;157,141&quot; + &quot;130,689&quot; (2018년 주석 19 나. 리스계약)</text>
+<text x="615" y="630" font-size="12" fill="#56585f">수익 157,141 &gt; 비용 130,689백만원 대조 근거</text>
+<line x1="584" y1="640" x2="1018" y2="640" stroke="#e2e5eb" stroke-width="1"/>
+<circle cx="596" cy="661" r="11.5" fill="#157347"/><text x="596" y="666.2" font-size="15.5" font-weight="700" text-anchor="middle" fill="#ffffff">9</text>
+<text x="615" y="660" font-size="13.5" font-weight="700" fill="#17181b">2019년 리스 수익(비용 미공시)</text>
+<text x="615" y="678" font-size="12.2" font-weight="700" fill="#3d526d">&quot;162,392&quot; (2019년 주석 18 라. 기타 약정사항)</text>
+<text x="615" y="695" font-size="12" fill="#56585f">부동산 임대 수익만 공시돼 비용과 비교 불가 근거</text>
+<line x1="584" y1="705" x2="1018" y2="705" stroke="#e2e5eb" stroke-width="1"/>
+<circle cx="596" cy="726" r="11.5" fill="#157347"/><text x="596" y="731.2" font-size="13.5" font-weight="700" text-anchor="middle" fill="#ffffff">10</text>
+<text x="615" y="725" font-size="13.5" font-weight="700" fill="#17181b">2020~2025년 잡음 0건 (음성 조건)</text>
+<text x="615" y="743" font-size="12.2" font-weight="700" fill="#3d526d">[2020~2025년 감사보고서]가 후보에 섞이지 않을 것</text>
+<text x="615" y="760" font-size="12" fill="#56585f">리스 기준 변경 이후 무관 연도 혼입 오답 차단</text>
+<rect x="584" y="784" width="434" height="24" rx="6" fill="#eaf7f0"/>
+<text x="594" y="800" font-size="11.8" font-weight="700" fill="#157347">변화: 1단계 2020년 혼입(10번 실패) → 2단계 컷 0.3 적용 후 4/4 달성</text>
+<rect x="1050" y="464" width="462" height="354" rx="10" fill="#f1f2f4" stroke="#d5d7dc" stroke-width="1.3"/>
+<rect x="1064" y="476" width="162" height="26" rx="13.0" fill="#3d526d" stroke="none" stroke-width="1.3"/><text x="1145.0" y="493.6" font-size="12.8" font-weight="700" text-anchor="middle" fill="#ffffff">Q3 · 시장위험 관리 (4개)</text>
+<text x="1498" y="494" font-size="12" font-weight="700" text-anchor="end" fill="#3d526d">2018·2019·2025년 재무위험관리</text>
+<circle cx="1076" cy="531" r="11.5" fill="#3d526d"/><text x="1076" y="536.2" font-size="13.5" font-weight="700" text-anchor="middle" fill="#ffffff">11</text>
+<text x="1095" y="530" font-size="13.5" font-weight="700" fill="#17181b">환율변동위험 관리 원칙·수단</text>
+<text x="1095" y="548" font-size="12.2" font-weight="700" fill="#3d526d">&quot;환율변동위험&quot; + &quot;선물환&quot; 포함 여부</text>
+<text x="1095" y="565" font-size="12" fill="#56585f">통화별 자산·부채 일치, 채권매각·선물환, 투기 금지</text>
+<line x1="1064" y1="575" x2="1498" y2="575" stroke="#e2e5eb" stroke-width="1"/>
+<circle cx="1076" cy="596" r="11.5" fill="#3d526d"/><text x="1076" y="601.2" font-size="13.5" font-weight="700" text-anchor="middle" fill="#ffffff">12</text>
+<text x="1095" y="595" font-size="13.5" font-weight="700" fill="#17181b">이자율변동위험 관리 원칙·수단</text>
+<text x="1095" y="613" font-size="12.2" font-weight="700" fill="#3d526d">&quot;이자율변동위험&quot; + &quot;내부자금&quot; 포함 여부</text>
+<text x="1095" y="630" font-size="12" fill="#56585f">지역·글로벌 내부자금 공유로 외부차입·금리위험 축소</text>
+<line x1="1064" y1="640" x2="1498" y2="640" stroke="#e2e5eb" stroke-width="1"/>
+<circle cx="1076" cy="661" r="11.5" fill="#3d526d"/><text x="1076" y="666.2" font-size="13.5" font-weight="700" text-anchor="middle" fill="#ffffff">13</text>
+<text x="1095" y="660" font-size="13.5" font-weight="700" fill="#17181b">주가변동위험 관리 원칙·수단</text>
+<text x="1095" y="678" font-size="12.2" font-weight="700" fill="#3d526d">&quot;주가변동위험&quot; + &quot;지분상품&quot; 포함 여부</text>
+<text x="1095" y="695" font-size="12" fill="#56585f">기타포괄손익 지분상품 투자 관리 및 변동 영향 측정</text>
+<line x1="1064" y1="705" x2="1498" y2="705" stroke="#e2e5eb" stroke-width="1"/>
+<circle cx="1076" cy="726" r="11.5" fill="#3d526d"/><text x="1076" y="731.2" font-size="13.5" font-weight="700" text-anchor="middle" fill="#ffffff">14</text>
+<text x="1095" y="725" font-size="13.5" font-weight="700" fill="#17181b">2025년 최신 주가 1% 민감도</text>
+<text x="1095" y="743" font-size="12.2" font-weight="700" fill="#3d526d">&quot;2025년 감사보고서&quot; + &quot;41,300&quot; 포함 여부</text>
+<text x="1095" y="760" font-size="12" fill="#56585f">최신 연도 기준 상장주식 1% 변동 시 41,300백만원</text>
+<rect x="1064" y="784" width="434" height="24" rx="6" fill="#eef2f6"/>
+<text x="1074" y="800" font-size="11.8" font-weight="700" fill="#3d526d">변화: 1단계 13·14번 주가 근거 누락 → 2단계 청크 768+에서 4/4 달성</text>
+<rect x="90" y="830" width="1422" height="34" rx="8" fill="#eef2f6" stroke="#cbd5e1" stroke-width="1.2"/>
+<text x="106" y="852" font-size="12.6" font-weight="700" fill="#3d526d">자동 사실 체크 15개 (생성 답변 기준):</text>
+<text x="342" y="852" font-size="12.4" fill="#17181b">Q1 5개(2012 시작·2018 합의종결·2016 인용·2017 기각·미국 외 취하) · Q2 5개(2017~19 연도·17/18 수치·19 미공시·결론) · Q3 5개(환율·투기금지·이자율·주가·1% 민감도)</text>
+<text x="64" y="912" font-size="19.5" font-weight="700" fill="#3d526d">B. 단계별 상세 기록 (무엇을 바꿨고, 어떤 막힘을 풀었는가)</text>
+<rect x="64" y="930" width="276" height="466" rx="12" fill="#ffffff" stroke="#17181b" stroke-width="2"/>
+<circle cx="92" cy="960" r="15" fill="#17181b"/><text x="92" y="965.2" font-size="15.5" font-weight="700" text-anchor="middle" fill="#ffffff">1</text>
+<text x="116" y="966" font-size="17.5" font-weight="700" fill="#17181b">1단계 · 기본 설정</text>
+<text x="82" y="994" font-size="13.8" font-weight="700" fill="#56585f">4회차 기본 설정 그대로 이식</text>
+<line x1="80" y1="1010" x2="324" y2="1010" stroke="#d5d7dc" stroke-width="1.3"/>
+<rect x="80" y="1024" width="74" height="24" rx="12.0" fill="#f1f2f4" stroke="none" stroke-width="1.3"/><text x="117.0" y="1040.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="#3d526d">설정값</text>
+<text x="80" y="1068.0" font-size="14" font-weight="700" text-anchor="start" fill="#17181b" letter-spacing="-0.3">chunk=512/64 · 단순</text>
+<text x="80" y="1089.0" font-size="14" font-weight="700" text-anchor="start" fill="#17181b" letter-spacing="-0.3">BM25 · k=5 · 컷 없음</text>
+<rect x="80" y="1132" width="86" height="24" rx="12.0" fill="#fef6e7" stroke="none" stroke-width="1.3"/><text x="123.0" y="1148.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="#b45309">막힘 발견</text>
+<text x="80" y="1176.0" font-size="13.8" font-weight="400" text-anchor="start" fill="#56585f" letter-spacing="-0.3">Q1 긴 소송 문단이 4조각으로</text>
+<text x="80" y="1197.0" font-size="13.8" font-weight="400" text-anchor="start" fill="#56585f" letter-spacing="-0.3">찢겨 대법원·종결 누락. Q2에</text>
+<text x="80" y="1218.0" font-size="13.8" font-weight="400" text-anchor="start" fill="#56585f" letter-spacing="-0.3">2020년 문서가 섞임. Q3 주가</text>
+<text x="80" y="1239.0" font-size="13.8" font-weight="400" text-anchor="start" fill="#56585f" letter-spacing="-0.3">누락.</text>
+<rect x="78" y="1324" width="248" height="58" rx="8" fill="#ffffff" stroke="#17181b" stroke-width="1.3"/>
+<text x="88" y="1346" font-size="12.5" font-weight="700" fill="#56585f">실측 결과</text>
+<text x="88" y="1369" font-size="13.5" font-weight="700" fill="#17181b">근거 9/14 · 사실 4/15 · 428.6초</text>
+<path d="M340 1164H354" stroke="#5836D7" stroke-width="2.6" fill="none"/><path d="M362 1164l-10 -6 v12Z" fill="#5836D7"/>
+<rect x="362" y="930" width="276" height="466" rx="12" fill="#ffffff" stroke="#17181b" stroke-width="2"/>
+<circle cx="390" cy="960" r="15" fill="#17181b"/><text x="390" y="965.2" font-size="15.5" font-weight="700" text-anchor="middle" fill="#ffffff">2</text>
+<text x="414" y="966" font-size="17.5" font-weight="700" fill="#17181b">2단계 · 청크·컷 조정</text>
+<text x="380" y="994" font-size="13.8" font-weight="700" fill="#56585f">청크 확대와 리랭커 컷 도입</text>
+<line x1="378" y1="1010" x2="622" y2="1010" stroke="#d5d7dc" stroke-width="1.3"/>
+<rect x="378" y="1024" width="74" height="24" rx="12.0" fill="#f1f2f4" stroke="none" stroke-width="1.3"/><text x="415.0" y="1040.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="#3d526d">설정값</text>
+<text x="378" y="1068.0" font-size="14" font-weight="700" text-anchor="start" fill="#17181b" letter-spacing="-0.3">chunk=768/96 · threshold=0.</text>
+<text x="378" y="1089.0" font-size="14" font-weight="700" text-anchor="start" fill="#17181b" letter-spacing="-0.3">3 적용</text>
+<rect x="378" y="1132" width="86" height="24" rx="12.0" fill="#fef6e7" stroke="none" stroke-width="1.3"/><text x="421.0" y="1148.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="#b45309">막힘 발견</text>
+<text x="378" y="1176.0" font-size="13.8" font-weight="400" text-anchor="start" fill="#56585f" letter-spacing="-0.3">Q2 잡음 차단(4/4)·Q3 회수(4/4)</text>
+<text x="378" y="1197.0" font-size="13.8" font-weight="400" text-anchor="start" fill="#56585f" letter-spacing="-0.3">성공. 그러나 Q1 2017년</text>
+<text x="378" y="1218.0" font-size="13.8" font-weight="400" text-anchor="start" fill="#56585f" letter-spacing="-0.3">소송(1,860토큰)은 여전히 잘림.</text>
+<rect x="376" y="1324" width="248" height="58" rx="8" fill="#ffffff" stroke="#17181b" stroke-width="1.3"/>
+<text x="386" y="1346" font-size="12.5" font-weight="700" fill="#56585f">실측 결과</text>
+<text x="386" y="1369" font-size="13.5" font-weight="700" fill="#17181b">근거 12/14 · 사실 8/15 · 3,557.9초</text>
+<path d="M638 1164H652" stroke="#5836D7" stroke-width="2.6" fill="none"/><path d="M660 1164l-10 -6 v12Z" fill="#5836D7"/>
+<rect x="660" y="930" width="276" height="466" rx="12" fill="#ffffff" stroke="#5836D7" stroke-width="2"/>
+<circle cx="688" cy="960" r="15" fill="#5836D7"/><text x="688" y="965.2" font-size="15.5" font-weight="700" text-anchor="middle" fill="#ffffff">3</text>
+<text x="712" y="966" font-size="17.5" font-weight="700" fill="#17181b">3단계 · 형태소·1200</text>
+<text x="678" y="994" font-size="13.8" font-weight="700" fill="#56585f">형태소 검색 + OOM 구조 개편</text>
+<line x1="676" y1="1010" x2="920" y2="1010" stroke="#d5d7dc" stroke-width="1.3"/>
+<rect x="676" y="1024" width="74" height="24" rx="12.0" fill="#f1f2f4" stroke="none" stroke-width="1.3"/><text x="713.0" y="1040.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="#3d526d">설정값</text>
+<text x="676" y="1068.0" font-size="14" font-weight="700" text-anchor="start" fill="#17181b" letter-spacing="-0.3">Kiwi BM25 · chunk=1200/150</text>
+<text x="676" y="1089.0" font-size="14" font-weight="700" text-anchor="start" fill="#17181b" letter-spacing="-0.3">· each_k=8 · final_k=6</text>
+<rect x="676" y="1132" width="86" height="24" rx="12.0" fill="#fef6e7" stroke="none" stroke-width="1.3"/><text x="719.0" y="1148.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="#b45309">막힘 발견</text>
+<text x="676" y="1176.0" font-size="13.8" font-weight="400" text-anchor="start" fill="#56585f" letter-spacing="-0.3">3개 모델 동시 적재 시 MPS</text>
+<text x="676" y="1197.0" font-size="13.8" font-weight="400" text-anchor="start" fill="#56585f" letter-spacing="-0.3">메모리 초과(91분 중단) → 단계별</text>
+<text x="676" y="1218.0" font-size="13.8" font-weight="400" text-anchor="start" fill="#56585f" letter-spacing="-0.3">단일 모델 적재·해제로 해결. 단</text>
+<text x="676" y="1239.0" font-size="13.8" font-weight="400" text-anchor="start" fill="#56585f" letter-spacing="-0.3">768토큰 절단과 중복 문맥 잔존.</text>
+<rect x="674" y="1324" width="248" height="58" rx="8" fill="#ffffff" stroke="#5836D7" stroke-width="1.3"/>
+<text x="684" y="1346" font-size="12.5" font-weight="700" fill="#56585f">실측 결과</text>
+<text x="684" y="1369" font-size="13.5" font-weight="700" fill="#5836D7">근거 14/14 · 사실 10/15 · 371.2초</text>
+<path d="M936 1164H950" stroke="#5836D7" stroke-width="2.6" fill="none"/><path d="M958 1164l-10 -6 v12Z" fill="#5836D7"/>
+<rect x="958" y="930" width="276" height="466" rx="12" fill="#f1edfd" stroke="#5836D7" stroke-width="2"/>
+<circle cx="986" cy="960" r="15" fill="#5836D7"/><text x="986" y="965.2" font-size="15.5" font-weight="700" text-anchor="middle" fill="#ffffff">4</text>
+<text x="1010" y="966" font-size="17.5" font-weight="700" fill="#17181b">4단계 · 중복제거·비교</text>
+<text x="976" y="994" font-size="13.8" font-weight="700" fill="#56585f">paper_search·NER 반영 + CoT 비교</text>
+<line x1="974" y1="1010" x2="1218" y2="1010" stroke="#d5d7dc" stroke-width="1.3"/>
+<rect x="974" y="1024" width="74" height="24" rx="12.0" fill="#f1f2f4" stroke="none" stroke-width="1.3"/><text x="1011.0" y="1040.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="#3d526d">설정값</text>
+<text x="974" y="1068.0" font-size="14" font-weight="700" text-anchor="start" fill="#17181b" letter-spacing="-0.3">구연도 70% 중복 제거 · 개체</text>
+<text x="974" y="1089.0" font-size="14" font-weight="700" text-anchor="start" fill="#17181b" letter-spacing="-0.3">꼬리표 · 연도순 · max=1024</text>
+<rect x="974" y="1132" width="86" height="24" rx="12.0" fill="#fef6e7" stroke="none" stroke-width="1.3"/><text x="1017.0" y="1148.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="#b45309">막힘 발견</text>
+<text x="974" y="1176.0" font-size="13.8" font-weight="400" text-anchor="start" fill="#56585f" letter-spacing="-0.3">자동 사실 15/15 도달! 그러나</text>
+<text x="974" y="1197.0" font-size="13.8" font-weight="400" text-anchor="start" fill="#56585f" letter-spacing="-0.3">사람이 문장별 검수한 결과 Q2</text>
+<text x="974" y="1218.0" font-size="13.8" font-weight="400" text-anchor="start" fill="#56585f" letter-spacing="-0.3">첫 줄 모순(빠른 모드)·Q3 타</text>
+<text x="974" y="1239.0" font-size="13.8" font-weight="400" text-anchor="start" fill="#56585f" letter-spacing="-0.3">항목 수치 차용 발견.</text>
+<rect x="972" y="1324" width="248" height="58" rx="8" fill="#ffffff" stroke="#5836D7" stroke-width="1.3"/>
+<text x="982" y="1346" font-size="12.5" font-weight="700" fill="#56585f">실측 결과</text>
+<text x="982" y="1369" font-size="13.5" font-weight="700" fill="#5836D7">근거 14/14 · 사실 15/15 · 316/513초</text>
+<path d="M1234 1164H1248" stroke="#5836D7" stroke-width="2.6" fill="none"/><path d="M1256 1164l-10 -6 v12Z" fill="#5836D7"/>
+<rect x="1256" y="930" width="276" height="466" rx="12" fill="#eaf7f0" stroke="#157347" stroke-width="2"/>
+<circle cx="1284" cy="960" r="15" fill="#157347"/><text x="1284" y="965.2" font-size="15.5" font-weight="700" text-anchor="middle" fill="#ffffff">5</text>
+<text x="1308" y="966" font-size="17.5" font-weight="700" fill="#17181b">5단계 · 최종안</text>
+<text x="1274" y="994" font-size="13.8" font-weight="700" fill="#56585f">RRF(k=60) + 최신순 + 정제 헤더</text>
+<line x1="1272" y1="1010" x2="1516" y2="1010" stroke="#d5d7dc" stroke-width="1.3"/>
+<rect x="1272" y="1024" width="74" height="24" rx="12.0" fill="#f1f2f4" stroke="none" stroke-width="1.3"/><text x="1309.0" y="1040.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="#3d526d">설정값</text>
+<text x="1272" y="1068.0" font-size="14" font-weight="700" text-anchor="start" fill="#17181b" letter-spacing="-0.3">RRF(k=60) · 최신연도 1번</text>
+<text x="1272" y="1089.0" font-size="14" font-weight="700" text-anchor="start" fill="#17181b" letter-spacing="-0.3">배치 · 명시적 항목-금액 헤더</text>
+<rect x="1272" y="1132" width="86" height="24" rx="12.0" fill="#ffffff" stroke="none" stroke-width="1.3"/><text x="1315.0" y="1148.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="#157347">성과 요약</text>
+<text x="1272" y="1176.0" font-size="13.8" font-weight="400" text-anchor="start" fill="#56585f" letter-spacing="-0.3">Q1·Q3 문맥 45~50% 축소,</text>
+<text x="1272" y="1197.0" font-size="13.8" font-weight="400" text-anchor="start" fill="#56585f" letter-spacing="-0.3">Q2 무결점 만점(5.0/5.0)</text>
+<text x="1272" y="1218.0" font-size="13.8" font-weight="400" text-anchor="start" fill="#56585f" letter-spacing="-0.3">, 7개 셀 처음~끝 0오류 완주.</text>
+<rect x="1270" y="1324" width="248" height="58" rx="8" fill="#ffffff" stroke="#157347" stroke-width="1.3"/>
+<text x="1280" y="1346" font-size="12.5" font-weight="700" fill="#56585f">실측 결과</text>
+<text x="1280" y="1369" font-size="13.5" font-weight="700" fill="#157347">14/14 · 15/15 · 4.33/5 · 9분44초</text>
+<rect x="64" y="1420" width="1472" height="212" rx="14" fill="#ffffff" stroke="#c5c7cd" stroke-width="1.6"/>
+<text x="94" y="1456" font-size="19.5" font-weight="700" fill="#17181b">C. 진행 중 실제로 잡아낸 3대 병목과 해결 방식</text>
+<rect x="94" y="1474" width="452" height="138" rx="10" fill="#f1f2f4" stroke="#d5d7dc" stroke-width="1.3"/>
+<text x="112" y="1502" font-size="16" font-weight="700" fill="#17181b">병목 1 · 메모리 초과(OOM)</text>
+<text x="112" y="1528.0" font-size="13.5" font-weight="400" text-anchor="start" fill="#56585f" letter-spacing="-0.3">3개 모델(임베딩·리랭커·4B)을 동시에 올려 91분 만에 중단</text>
+<text x="112" y="1550.0" font-size="13.5" font-weight="400" text-anchor="start" fill="#56585f" letter-spacing="-0.3">→ 임베딩 후 해제 → 리랭커 후 해제 → 4B 단독 적재</text>
+<text x="112" y="1590" font-size="14.2" font-weight="700" fill="#5836D7">전체 노트북 9분 44초 안정 완주</text>
+<rect x="570" y="1474" width="452" height="138" rx="10" fill="#f1f2f4" stroke="#d5d7dc" stroke-width="1.3"/>
+<text x="588" y="1502" font-size="16" font-weight="700" fill="#17181b">병목 2 · 긴 문서 절단과 중복</text>
+<text x="588" y="1528.0" font-size="13.5" font-weight="400" text-anchor="start" fill="#56585f" letter-spacing="-0.3">2017 소송(1,860토큰) 4분할 누락 + 768토큰 답변 끊김 + 연도 중복</text>
+<text x="588" y="1550.0" font-size="13.5" font-weight="400" text-anchor="start" fill="#56585f" letter-spacing="-0.3">→ 1,200토큰 청킹 + 구연도 70% 중복 제거 + 1,024토큰 생성</text>
+<text x="588" y="1590" font-size="14.2" font-weight="700" fill="#5836D7">Q1·Q3 문맥 45~50% 축소 · 근거 14/14</text>
+<rect x="1046" y="1474" width="452" height="138" rx="10" fill="#f1f2f4" stroke="#d5d7dc" stroke-width="1.3"/>
+<text x="1064" y="1502" font-size="16" font-weight="700" fill="#17181b">병목 3 · 연도 순서와 숫자 혼동</text>
+<text x="1064" y="1528.0" font-size="13.5" font-weight="400" text-anchor="start" fill="#56585f" letter-spacing="-0.3">리랭커 점수순(2017→2019→2018)에서 2018 종결·2017 리스 누락</text>
+<text x="1064" y="1550.0" font-size="13.5" font-weight="400" text-anchor="start" fill="#56585f" letter-spacing="-0.3">→ 최신 연도 1번 배치 + 명시적 항목-금액 꼬리표 부착</text>
+<text x="1064" y="1590" font-size="14.2" font-weight="700" fill="#5836D7">Q2 5.0/5.0 만점 · Q1 합의 종결 포착</text>
+</svg></figure>
+    <aside>검색 단계에서 반드시 찾아야 할 핵심 근거 14개 기준과 1단계부터 5단계 최종안까지 개선 기록입니다.</aside>
+  </section>
+  <section id="outputs" aria-label="최종 산출물 출력 원문">
+    <figure><div class="raw-sheet" role="region" aria-label="최종 산출물 실제 출력 원문">
+  <div class="sheet-head">
+    <div class="sheet-head-left">
+      <div class="sheet-logo" aria-hidden="true">
+        <svg width="38" height="38" viewBox="0 0 38 38"><rect width="38" height="38" rx="9" fill="#17181b"/><path d="M10 12h18M10 19h13M10 26h18" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><circle cx="29" cy="19" r="2.8" fill="#a78bfa"/></svg>
+      </div>
+      <h2>최종 산출물 출력 원문</h2>
+      <span class="sheet-sep" aria-hidden="true"></span>
+      <p class="sheet-sub">최종실습_초안_삼성전자_AdvancedRAG.ipynb 실행 출력 그대로</p>
+    </div>
+    <span class="sheet-legend">요약 · 비교 · 평가 없이 실제 출력 원문 100% 그대로 표시</span>
+  </div>
+  <div class="raw-grid">
+    <div class="raw-col">
+      
+      <article class="raw-card accent-violet">
+        <div class="raw-card-head">
+          <span class="raw-badge">Q1</span>
+          <h3>Apple 특허 소송</h3>
+          <span class="raw-src">노트북 12 · 10 · 14번 셀 출력 원문 그대로</span>
+        </div>
+        <div class="raw-block">
+          <div class="raw-block-label">파이프라인 출력 원문 (셀 12)</div>
+          <pre class="raw-pre raw-answer">================ [Q1] 질문 ================
+삼성전자와 Apple 간의 특허 관련 소송이 진행되었던 기간은 언제이고, 소송의 진행 과정과 결과는 어땠습니까?
+---------------- [Q1] 파이프라인 답변 ----------------
+삼성전자와 Apple 간의 특허 관련 소송은 2012년 8월 24일 미국 캘리포니아 법원에서 시작되어 2018년 1월 11일까지 진행되었습니다([문서 2]). 소송의 주요 진행 과정은 다음과 같습니다:
+
+1. **2012년 8월 24일**: 미국 캘리포니아 법원에서 디자인 및 기술특허에 대해 회사의 일부 침해를 인정하고 손해액을 지불해야 한다는 평결이 있었습니다.
+2. **2013년 3월 1일**: 손해액 중 일부 금액이 잘못 산정되었기 때문에 새로운 재판을 하도록 결정하였습니다.
+3. **2013년 11월 21일**: 손해액 관련 배심원 평결이 있었고, 2014년 3월 6일 Apple사의 제품 판매금지 주장을 기각하고 손해배상액은 배심원 평결 금액으로 하는 1심 판결이 선고되었습니다.
+4. **2014년 3월 7일**: 항소를 하였고, 2014년 12월 4일 항소심 재판이 진행되었습니다.
+5. **2015년 5월 18일**: 항소심 법원은 1심 판결 중 일부 판결을 파기 환송하고 일부 판결을 유지하였습니다.
+6. **2015년 6월 17일**: 회사는 디자인 침해와 관련하여 전원합의체 재심리 신청을 하였으나, 2015년 8월 13일 재심리 신청은 불허되었습니다.
+7. **2015년 9월 18일**: 1심 법원은 항소심에서 유지된 일부 판결에 대한 최종판결을 선고하였습니다.
+8. **2015년 10월 13일**: 항소가 기각되었고, 2015년 11월 19일 전원합의체 재심리 신청도 기각되었습니다.
+9. **2015년 12월 11일**: 일부 판결의 손해액을 Apple사에 지불하였습니다.
+10. **2016년 3월 21일**: 대법원은 회사가 제기한 디자인 관련 상고를 허가하였습니다.
+11. **2016년 10월 11일**: 관련 상고심 구두변론이 진행되었습니다.
+12. **2016년 12월 6일**: 대법원은 회사 상고를 인용하는 판결을 내리고 사건을 항소심 법원으로 환송하였습니다.
+13. **2017년 2월 7일**: 항소심 법원은 사건을 1심 법원으로 환송하였습니다.
+14. **2017년 10월 22일**: 디자인 관련 재재판 진행 결정을 내렸습니다.
+15. **2018년 1월 11일**: 1심 법원은 추가 손해액 인정 여부에 대한 심리를 진행하였습니다.
+
+**소송의 결과**: 2018년 1월 11일까지 소송은 진행되었으나, 2018년 1월 11일 현재는 양사가 합의에 따라 종결되었다고 보고되었습니다([문서 1]). 다만, 2018년 감사보고서에서는 소송의 최종 결과 및 그 영향을 예측할 수 없다고 명시하고 있습니다. 또한, 미국 외 지역에서의 소송은 2014년 8월에 합의를 통해 취하되었고, 보고기간 종료일 현재 미국 외 모든 국가에서 소송 취하가 완료되었습니다([문서 4]).</pre>
+        </div>
+        <div class="raw-meta-grid">
+          <div class="raw-block">
+            <div class="raw-block-label">선택된 참고 문서 원문 (셀 10)</div>
+            <pre class="raw-pre raw-sub">=== [Q1] 리랭킹 6개 -&gt; 중복 제거 후 4개 (토큰 3852 -&gt; 2136) ===
+  [문서 1] 2018년 | 19. 우발부채와 약정사항 | 다. 소송 등 | 출처=Milvus+BM25 | RRF=0.0323 | Rerank=0.988
+  [문서 2] 2017년 | 19. 우발부채와 약정사항 | 다. 소송 등 | 출처=Milvus+BM25 | RRF=0.0320 | Rerank=0.977
+  [문서 3] 2017년 | 19. 우발부채와 약정사항 | 다. 소송 등 | 출처=Milvus | RRF=0.0152 | Rerank=0.893
+  [문서 4] 2017년 | 19. 우발부채와 약정사항 | 다. 소송 등 | 출처=Milvus+BM25 | RRF=0.0320 | Rerank=0.991</pre>
+          </div>
+          <div class="raw-block">
+            <div class="raw-block-label">정량 출력 원문 (셀 14)</div>
+            <pre class="raw-pre raw-sub">=== [Q1] 평가 결과 ===
+  모범답안 길이: 742자 | 생성답변 길이: 1355자
+  PPL: 1.040 | BLEU: 0.3143 | Brevity Penalty(BP): 1.000
+  n-gram 정밀도 (1~4g): [0.542, 0.374, 0.262, 0.184]
+  핵심 사실 점검: 5/5 (누락: [])</pre>
+          </div>
+        </div>
+      </article>
+    </div>
+    <div class="raw-col raw-col-stack">
+      
+      <article class="raw-card accent-green">
+        <div class="raw-card-head">
+          <span class="raw-badge">Q2</span>
+          <h3>해지불능운용리스</h3>
+          <span class="raw-src">노트북 12 · 10 · 14번 셀 출력 원문 그대로</span>
+        </div>
+        <div class="raw-block">
+          <div class="raw-block-label">파이프라인 출력 원문 (셀 12)</div>
+          <pre class="raw-pre raw-answer">================ [Q2] 질문 ================
+삼성전자에서는 어느 해에 해지불능운용리스 계약을 체결하고 있었고, 리스료 수익이 비용보다 많았던 해는 언제야?
+---------------- [Q2] 파이프라인 답변 ----------------
+삼성전자는 2017년, 2018년, 2019년 모두 해지불능운용리스 계약을 체결하고 있었습니다.  
+
+리스료 수익이 비용보다 많은 해는 2017년과 2018년입니다.  
+- 2017년: 리스료 수익은 148,509백만원, 리스료 비용은 43,627백만원([문서 3])  
+- 2018년: 리스료 수익은 157,141백만원, 리스료 비용은 130,689백만원([문서 2])  
+- 2019년: 리스료 수익은 162,392백만원, 리스료 비용은 공시되지 않음([문서 1])</pre>
+        </div>
+        <div class="raw-meta-grid">
+          <div class="raw-block">
+            <div class="raw-block-label">선택된 참고 문서 원문 (셀 10)</div>
+            <pre class="raw-pre raw-sub">=== [Q2] 리랭킹 3개 -&gt; 중복 제거 후 3개 (토큰 1198 -&gt; 1198) ===
+  [문서 1] 2019년 | 18. 우발부채와 약정사항 | 라. 기타 약정사항 | 출처=BM25 | RRF=0.0159 | Rerank=0.920
+  [문서 2] 2018년 | 19. 우발부채와 약정사항 | 나. 리스계약 | 출처=Milvus+BM25 | RRF=0.0323 | Rerank=0.874
+  [문서 3] 2017년 | 19. 우발부채와 약정사항 | 나. 리스계약 | 출처=Milvus+BM25 | RRF=0.0328 | Rerank=0.928</pre>
+          </div>
+          <div class="raw-block">
+            <div class="raw-block-label">정량 출력 원문 (셀 14)</div>
+            <pre class="raw-pre raw-sub">=== [Q2] 평가 결과 ===
+  모범답안 길이: 339자 | 생성답변 길이: 262자
+  PPL: 1.033 | BLEU: 0.2726 | Brevity Penalty(BP): 0.544
+  n-gram 정밀도 (1~4g): [0.805, 0.593, 0.412, 0.321]
+  핵심 사실 점검: 5/5 (누락: [])</pre>
+          </div>
+        </div>
+      </article>
+      
+      <article class="raw-card accent-slate">
+        <div class="raw-card-head">
+          <span class="raw-badge">Q3</span>
+          <h3>시장위험 관리</h3>
+          <span class="raw-src">노트북 12 · 10 · 14번 셀 출력 원문 그대로</span>
+        </div>
+        <div class="raw-block">
+          <div class="raw-block-label">파이프라인 출력 원문 (셀 12)</div>
+          <pre class="raw-pre raw-answer">================ [Q3] 질문 ================
+삼성전자에서 환율 변동 · 주가 변동 · 이자율 변동 등의 시장 위험을 어떻게 관리하고 있는지에 대해 설명해주세요.
+---------------- [Q3] 파이프라인 답변 ----------------
+삼성전자는 환율 변동, 주가 변동, 이자율 변동 등 시장 위험을 다음과 같이 관리하고 있습니다.
+
+1. **환율 변동 위험**:  
+   - 회사는 글로벌 영업활동을 수행하며 기능통화와 다른 통화로 거래를 하므로 환율변동위험에 노출되어 있습니다. 주요 노출 통화는 USD, EUR 등입니다.  
+   - 환율변동 영향을 최소화하기 위해 통화별 자산과 부채 규모를 일치시키고, 수출입 및 금융거래 시 기능통화로 거래하거나 입금/지출 통화를 일치시켜 환포지션 발생을 억제하고 있습니다.  
+   - 발생된 환포지션은 채권매각, 선물환 등을 활용하여 환변동 영향을 축소하고 있으며, 투기적 외환거래는 엄격히 금지하고 있습니다.  
+   - [문서 1] 및 [문서 2]에 따르면, 환율 5% 변동 시 당기손익(법인세효과 반영 전)에 미치는 영향은 각각 41,300백만원(2025년) 및 11,247백만원(2019년)입니다.
+
+2. **주가 변동 위험**:  
+   - 회사는 전략적 목적에 따라 기타포괄손익-공정가치금융자산으로 분류된 지분상품에 투자하고 있습니다.  
+   - 주가 변동 시 기타포괄손익(법인세효과 반영 전)에 미치는 영향은 1% 변동 시 41,300백만원(2025년) 및 11,247백만원(2019년)입니다.  
+   - [문서 1] 및 [문서 2]에 따르면, 주가 변동에 따른 영향은 지속적으로 모니터링되고 있습니다.
+
+3. **이자율 변동 위험**:  
+   - 이자율 변동으로 인한 금융비용 및 불확실성을 최소화하기 위해 내부자금 공유를 통해 외부차입금을 최소화하고 있습니다.  
+   - 변동금리부 금융부채에 대해 이자율 1%p 변동 시 당기손익(법인세효과 반영 전)에 미치는 영향은 [문서 1] 및 [문서 2]에 따르면 각각 기재되지 않았습니다.  
+   - 회사는 지역 및 글로벌 자금 공유 체제를 구축하여 외부차입을 최소화하고, 주기적인 금리동향 모니터링 및 대응방안 수립을 통해 이자율 변동 위험을 관리하고 있습니다.  
+   - [문서 2]에 따르면, 이자율 변동 위험은 주로 예금 및 변동금리부 차입금에서 비롯됩니다.</pre>
+        </div>
+        <div class="raw-meta-grid">
+          <div class="raw-block">
+            <div class="raw-block-label">선택된 참고 문서 원문 (셀 10)</div>
+            <pre class="raw-pre raw-sub">=== [Q3] 리랭킹 6개 -&gt; 중복 제거 후 3개 (토큰 4370 -&gt; 2203) ===
+  [문서 1] 2025년 | 28. 재무위험관리 | 가. 시장위험 | 출처=Milvus+BM25 | RRF=0.0303 | Rerank=0.996
+  [문서 2] 2019년 | 30. 재무위험관리 | 가. 시장위험 | 출처=Milvus+BM25 | RRF=0.0325 | Rerank=0.997
+  [문서 3] 2018년 | 31. 재무위험관리 | 가. 시장위험 | 출처=Milvus+BM25 | RRF=0.0301 | Rerank=0.996</pre>
+          </div>
+          <div class="raw-block">
+            <div class="raw-block-label">정량 출력 원문 (셀 14)</div>
+            <pre class="raw-pre raw-sub">=== [Q3] 평가 결과 ===
+  모범답안 길이: 498자 | 생성답변 길이: 1033자
+  PPL: 1.069 | BLEU: 0.2333 | Brevity Penalty(BP): 1.000
+  n-gram 정밀도 (1~4g): [0.458, 0.288, 0.184, 0.122]
+  핵심 사실 점검: 5/5 (누락: [])</pre>
+          </div>
+        </div>
+      </article>
+    </div>
+  </div>
+</div></figure>
+    <aside>최종실습_초안_삼성전자_AdvancedRAG.ipynb의 실제 출력 원문(10·12·14번 셀)을 요약·평가 없이 그대로 실었습니다.</aside>
+  </section>
+</main>
+</body>
+</html>
