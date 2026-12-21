@@ -16,7 +16,6 @@
 | `cache/run_output.json` | 채택 답, PPL, 새 GOLD 기준 BLEU, fact_fails |
 | `cache/run_output_8b.json` | 같은 문맥의 Qwen3-8B-4bit. Q1이 1월 11일을 종료일로 씀 |
 | `최종안_삼성전자_AdvancedRAG.ipynb` | 설계와 채택 출력. 셀을 다시 실행하면 8B 경로로 문장이 바뀔 수 있음 |
-| `docs/팀원_가이드.pdf` | 제출 전 팀원용 가이드 |
 | `설계와_결과.md` | 같은 내용의 짧은 설계 기록 |
 
 `.venv`와 모델 가중치는 이 묶음에 없다. 파서는 `lxml`을 쓴다(requirements에 추가함). 맥에서 압축을 풀면 원문 파일명이 NFD가 되므로 `load_sections`는 파일명을 NFC로 맞춰 찾는다. 2026-12-17 재실행에서 같은 사양의 맥(M5, 24GB)으로는 27B가 Q2·Q3만 생성되고 Q1은 GPU 메모리 부족이었다. 실험 기록은 `experiments/비교실험_보고서.md`. 임베딩·리랭커는 Hugging Face에서 받는다. 생성은 로컬 Ollama에 `qwen3.8:27b`가 이미 떠 있으면 그것을 쓰고, 없으면 맥은 `mlx-community/Qwen3-8B-4bit`, CUDA는 `Qwen/Qwen3-8B` 4bit로 간다. 그 경로는 채택 문장과 다르다. 4B는 쓰지 않는다.
@@ -60,7 +59,7 @@ python audit_rag.py
 
 ## GOLD
 
-`audit_rag.py`의 `GOLD`는 조원(이교민)이 원문 대조로 쓴 모범답안(12/21 수정본) 본문이다. 채점 규칙은 `docs/` 가이드에 있다. 프롬프트에 GOLD 문장을 넣지 마라.
+`audit_rag.py`의 `GOLD`는 조원(이교민)이 원문 대조로 쓴 모범답안(12/21 수정본) 본문이다. 채점 규칙은 노트북 8절에 있다. 프롬프트에 GOLD 문장을 넣지 마라.
 
 현재 채택 답의 BLEU는 Q1 0.1247, Q2 0.2294, Q3 0.3905이다. PPL은 약 1.10이다. `fact_fails`와 `retrieval_problems`는 빈 리스트다. 사람 점수는 모범답안 채점 규칙으로 5, 5, 5다. 이전 가채점의 Q2 4점(1116·105,403 누락)은 그 규칙에서 감점 사유가 아니다.
 
