@@ -30,16 +30,19 @@ from pathlib import Path
 import numpy as np
 from bs4 import BeautifulSoup
 
+# ── 경로 ── 보고서 원문, 캐시(임베딩·결과), Milvus Lite DB 파일
 ROOT = Path(__file__).resolve().parent
 REPORT_DIR = ROOT / "reports"
 CACHE = ROOT / "cache"
 DB_PATH = CACHE / "samsung_audit.db"
 
+# ── 모델 ── 임베딩, 리랭커, (27B가 없을 때) 대체 생성 모델
 EMBED_MODEL = "dragonkue/BGE-m3-ko"
 RERANK_MODEL = "dragonkue/bge-reranker-v2-m3-ko"
 GEN_HF = "Qwen/Qwen3-8B"
 GEN_MLX = "mlx-community/Qwen3-8B-4bit"
 
+# ── 하이퍼파라미터 ── 창 420토큰/겹침 120, 검색기마다 후보 20개, RRF k=60, 작은 표 기준 24행
 CHUNK_TOKENS = 420
 CHUNK_OVERLAP = 120
 EACH_K = 20
@@ -49,6 +52,7 @@ RERANK_FLOOR = 0.05
 MAX_TABLE_ROWS = 24
 SEED = 42
 
+# ── 제목 판별 정규식 ── 주석(19.), 소주석(2.17), 가나다, (1)(2)
 NOTE_RE = re.compile(r"^(\d{1,2})\.\s+([가-힣A-Za-z].{1,50}?)\s*:?\s*$")
 DEC_RE = re.compile(r"^(\d{1,2}\.\d{1,2})\s+([가-힣].{1,40}?)\s*:?\s*$")
 ALPHA_RE = re.compile(r"^([가-하])\.\s+(\S.{0,24})$")
@@ -57,6 +61,7 @@ STOP_TITLES = ("감사대상업무", "내부회계관리제도", "감사참여�
 COLLAPSE_KEYS = {"환율", "이자율", "주가", "서문", "신용", "유동성"}
 
 
+# [1 파싱] 주석 구역 하나: 연도, 주석 번호, 제목 경로, 본문
 @dataclass
 class Section:
     year: int
@@ -67,6 +72,7 @@ class Section:
     text: str
 
 
+# [2 청킹] 슬라이딩 윈도우로 자른 검색 단위. 검색·리랭크 순위와 점수도 함께 담는다
 @dataclass
 class Chunk:
     id: int
@@ -85,6 +91,7 @@ class Chunk:
     sparse_rank: int | None = None
 
 
+# [1 파싱] 공백·특수 공백을 한 칸으로 정리한다
 def normalize(text: str) -> str:
     text = unescape(text).replace("\xa0", " ").replace("\u3000", " ")
     text = text.replace("\r", "")
@@ -93,6 +100,7 @@ def normalize(text: str) -> str:
     return text.strip()
 
 
+# [1 파싱] DART HTML을 CP949(meta의 euc-kr)로 읽는다
 def read_html(path: Path) -> str:
     """메타 charset 기준으로 읽고, 실패하면 cp949 → euc-kr → utf-8 순으로 연다."""
     raw = path.read_bytes()
@@ -108,6 +116,7 @@ def read_html(path: Path) -> str:
     return raw.decode("cp949", errors="replace")
 
 
+# [1 파싱] 한 줄이 주석·2.17형 소주석·가나다·(1)(2) 제목인지 본문인지 판별한다
 def classify_line(line: str) -> tuple[int, str]:
     line = line.strip()
     if NOTE_RE.match(line):
@@ -121,6 +130,7 @@ def classify_line(line: str) -> tuple[int, str]:
     return 0, line
 
 
+# [1 파싱] 24행 이하 작은 표만 '칸 | 칸' 행 텍스트로 바꾼다. 큰 표(재무제표 본표)는 버린다
 def serialize_table(table) -> str | None:
     rows: list[str] = []
     for tr in table.find_all("tr"):
@@ -143,6 +153,7 @@ def serialize_table(table) -> str | None:
     return text
 
 
+# [1 파싱] 제목이 나올 때마다 앞 구역을 닫고 새 구역을 여는 도우미
 class SectionBuilder:
     """문서 순서로 헤딩을 만나면 이전 버퍼를 한 구역으로 닫는다."""
 
@@ -202,6 +213,7 @@ class SectionBuilder:
             self.buf.append(text)
 
 
+# [1 파싱] 모든 연도에 같은 규칙을 적용하는 단일 파서. HTML 한 개 → 구역 목록
 def parse_html(html: str, year: int) -> list[Section]:
     """모든 연도에 같은 규칙으로 본문과 소형 표를 구역으로 나눈다."""
     soup = BeautifulSoup(html, "lxml")
@@ -237,8 +249,13 @@ def parse_html(html: str, year: int) -> list[Section]:
     return builder.sections
 
 
+# [1 파싱] reports/의 10개 연도 보고서를 같은 parse_html로 일괄 처리한다
 def load_sections(report_dir: Path = REPORT_DIR) -> list[Section]:
-    files = sorted(report_dir.glob("감사보고서_*"))
+    # 맥에서 압축을 풀면 파일명이 NFD로 저장되어 NFC 패턴과 맞지 않으므로 정규화해서 비교한다.
+    files = sorted(
+        (p for p in report_dir.iterdir() if unicodedata.normalize("NFC", p.name).startswith("감사보고서_")),
+        key=lambda p: unicodedata.normalize("NFC", p.name),
+    )
     if not files:
         raise FileNotFoundError(f"감사보고서 HTML이 없습니다: {report_dir}")
     sections: list[Section] = []
@@ -248,6 +265,7 @@ def load_sections(report_dir: Path = REPORT_DIR) -> list[Section]:
     return sections
 
 
+# [1 파싱] 핵심 구역(소송·리스·시장위험)이 연도별로 제대로 잘렸는지 확인한다
 def check_sections(sections: list[Section]) -> None:
     """원문에서 확인한 사실이 구역 경계 안에 그대로 있는지 검사한다."""
     by_year: dict[int, list[Section]] = defaultdict(list)
@@ -290,6 +308,7 @@ def check_sections(sections: list[Section]) -> None:
     print(f"구역 검사 통과. 연도별 구역 수: { {y: len(v) for y, v in sorted(by_year.items())} }")
 
 
+# [2 청킹] 구역 경로를 소송·리스·환율·이자율·주가·서문 같은 주제 키로 바꾼다
 def subkey_of(path: str, text: str = "") -> str:
     if "해지불능" in text or "해지불능" in path:
         return "리스"
@@ -312,6 +331,7 @@ def subkey_of(path: str, text: str = "") -> str:
     return path
 
 
+# [2 청킹] Sliding Window Chunking: 구역 안에서만 420토큰 창을 120토큰씩 겹쳐 자른다
 def chunk_sections(sections: list[Section], tokenizer) -> list[Chunk]:
     """구역 길이가 창보다 짧으면 한 조각, 길면 겹침 창으로만 자른다."""
     intro_ids: dict[tuple[int, str], int] = {}
@@ -365,6 +385,7 @@ def chunk_sections(sections: list[Section], tokenizer) -> list[Chunk]:
     return chunks
 
 
+# [3 희소 검색] Kiwi 형태소 단위 BM25. 조사·어미·기호는 빼고 색인한다
 class KiwiBM25:
     def __init__(self):
         from kiwipiepy import Kiwi
@@ -418,6 +439,7 @@ class KiwiBM25:
         return picked
 
 
+# [3 하이브리드] Dense와 BM25 순위를 RRF(k=60) 점수로 합친다
 def rrf_fuse(rankings: list[list[int]], k: int = RRF_K) -> list[tuple[int, float]]:
     scores: dict[int, float] = defaultdict(float)
     for ranking in rankings:
@@ -426,6 +448,7 @@ def rrf_fuse(rankings: list[list[int]], k: int = RRF_K) -> list[tuple[int, float
     return sorted(scores.items(), key=lambda item: item[1], reverse=True)
 
 
+# [4 선택] 두 문단의 4-gram 겹침 비율. 거의 같은 창을 중복으로 넣지 않을 때 쓴다
 def fourgram_overlap(a: str, b: str) -> float:
     def grams(text: str) -> set[tuple[str, ...]]:
         chars = re.sub(r"\s+", "", text)
@@ -437,6 +460,7 @@ def fourgram_overlap(a: str, b: str) -> float:
     return len(ga & gb) / min(len(ga), len(gb))
 
 
+# [4 선택] 고른 창과 같은 연도·같은 구역의 이웃 창을 함께 가져온다
 def expand_related(chosen: Chunk, chunks: list[Chunk]) -> list[Chunk]:
     """같은 소제목의 겹침 창과, 바로 위 제목을 공유하는 리스 항목을 함께 가져온다."""
     same_path = [c for c in chunks if c.year == chosen.year and c.path == chosen.path]
@@ -455,6 +479,7 @@ def expand_related(chosen: Chunk, chunks: list[Chunk]) -> list[Chunk]:
     return same_path[:5]
 
 
+# [4 선택] 리랭크 순위에서 최종 근거를 고른다. 소송·리스는 연도마다, 환율·이자율·주가는 최신 연도만
 def select_chunks(scored: list[Chunk], chunks: list[Chunk]) -> list[Chunk]:
     """점수 절대값 대신 소제목 단위로 고른 뒤, 소송·리스는 연도별 창을 유지한다."""
     if not scored:
@@ -506,6 +531,7 @@ def select_chunks(scored: list[Chunk], chunks: list[Chunk]) -> list[Chunk]:
     return deduped
 
 
+# [4 선택] 고른 창이 속한 주석의 첫머리(개요) 창을 붙인다
 def attach_intros(selected: list[Chunk], chunks: list[Chunk]) -> list[Chunk]:
     have = {c.id for c in selected}
     extra = []
@@ -520,6 +546,7 @@ def attach_intros(selected: list[Chunk], chunks: list[Chunk]) -> list[Chunk]:
     return selected + extra
 
 
+# [5 프롬프트] 질문 핵심어가 어느 연도 보고서에 나오는지 색인 한 줄로 요약한다
 def coverage_lines(query: str, chunks: list[Chunk], bm25: KiwiBM25) -> list[str]:
     """질문의 표면 구가 네 해 이하에만 있으면 그 연도를 적는다.
 
@@ -540,6 +567,7 @@ def coverage_lines(query: str, chunks: list[Chunk], bm25: KiwiBM25) -> list[str]
     return lines
 
 
+# [5 프롬프트] 문맥이 너무 길면 우선순위가 낮은 창부터 뺀다
 def shrink_context(selected: list[Chunk]) -> list[Chunk]:
     """2017년 소송 문단이 2016년 경과를 이미 포함하면 2016년 중복 창은 빼서 문맥을 줄인다."""
     later = "\n".join(c.body for c in selected if c.subkey == "소송" and c.year == 2017)
@@ -549,6 +577,7 @@ def shrink_context(selected: list[Chunk]) -> list[Chunk]:
     return selected
 
 
+# [5 프롬프트] 겹치는 두 창을 겹친 부분 없이 한 덩어리로 잇는다
 def merge_overlap(previous: str, nxt: str) -> str:
     """겹침 창을 이을 때 이미 들어간 문장은 한 번만 남긴다."""
     previous, nxt = previous.strip(), nxt.strip()
@@ -565,6 +594,7 @@ def merge_overlap(previous: str, nxt: str) -> str:
     return previous + "\n" + nxt
 
 
+# [5 프롬프트] 같은 연도·같은 경로의 창을 이어 붙여 생성 문맥을 만든다
 def pack_context(selected: list[Chunk]) -> list[Chunk]:
     """같은 연도·같은 경로의 겹침 창은 생성 문맥에서 하나로 합친다."""
     selected = shrink_context(selected)
@@ -581,6 +611,7 @@ def pack_context(selected: list[Chunk]) -> list[Chunk]:
     return packed
 
 
+# [5 프롬프트] 질문 종류별 작성 규칙(보고서 연도와 사건일 구분 등)을 고른다
 def answer_notes(query: str) -> str:
     """질문 유형별 작성 제약. 정답 문장을 넣지 않고, 빼먹기 쉬운 항목만 가리킨다."""
     notes = ["같은 문장을 반복하지 않는다."]
@@ -596,6 +627,7 @@ def answer_notes(query: str) -> str:
     return " ".join(notes)
 
 
+# [5 프롬프트] 근거 문맥, 색인 줄, 작성 규칙, 질문을 합쳐 생성 모델 입력을 만든다
 def build_prompt(query: str, selected: list[Chunk], coverage: list[str]) -> str:
     ordered = pack_context(selected)
     blocks = ["\n".join(coverage)] if coverage else []
@@ -608,6 +640,7 @@ def build_prompt(query: str, selected: list[Chunk], coverage: list[str]) -> str:
     )
 
 
+# ── 생성 지시문, 질문 3개, 모범답안(GOLD) ── GOLD는 BLEU 계산에만 쓰고 프롬프트에는 넣지 않는다
 SYSTEM = """당신은 삼성전자 감사보고서 주석만 근거로 답한다.
 - 대괄호 헤더의 연도는 그 문장이 실린 회계연도다. 본문의 날짜는 사건 발생일이다. 둘을 하나의 날짜로 합치지 않는다.
 - 기간을 묻는 질문의 끝은 가장 늦은 헤더 연도의 종결 문장이다. 그 이전의 상고 기각일이나 심리일을 기간의 끝으로 쓰지 않는다.
@@ -629,23 +662,19 @@ QUERIES = {
 }
 
 GOLD = {
-    "Q1": """삼성전자와 Apple의 특허 소송은 2012년 8월 24일 미국 캘리포니아 법원의 일부 침해 평결에서 시작되어, 2018년 회계연도 중 양사 합의로 종결되었습니다. 2018년 보고서는 "당기 중"이라고만 하여 월이 없습니다.
-1차 소송은 디자인 및 기술특허입니다. 2015년 12월 일부 손해액을 지급하고 디자인 관련 상고를 제기했습니다. 2016년 12월 6일 대법원이 상고를 받아들여 환송했고, 2017년 10월 22일 1심은 디자인 재재판을 결정했습니다.
-2차 소송은 기술특허입니다. 2014년 평결에서 일부 침해가 인정되었습니다. 2016년 2월 26일 항소심이 비침해 또는 무효로 뒤집었다가, 2016년 10월 7일 전원합의체가 다시 침해 및 유효로 판단했습니다. 2017년 11월 6일 대법원은 상고를 기각했습니다.
-미국 밖 소송은 2014년 8월 합의로 취하되었습니다.
-2017년 보고서에는 2018년 1월 11일 심리와, 결과를 예측할 수 없다는 문장이 있습니다. 그 심리일은 종료일이 아닙니다. 종료 문장은 2018년 보고서의 합의 종결입니다.""",
-    "Q2": """해지불능운용리스 문구는 2017년, 2018년, 2019년 감사보고서에만 있습니다. 2016년과 2020년 이후에는 없습니다.
-2017년은 리스이용자 비용 43,627백만원, 리스제공자 수익 148,509백만원으로 수익이 큽니다.
-2018년은 리스이용자 비용 130,689백만원, 리스제공자 수익 157,141백만원으로 수익이 큽니다.
-2019년 문단은 리스제공자의 부동산 임대만 적고, 미래 최소리스료 총액은 105,403백만원, 당기 리스료 수익은 162,392백만원입니다. 이용자 리스료 비용은 그 문단에 없습니다. 같은 해 회계정책은 기준서 제1116호를 적용해 종전 운용리스를 사용권자산으로 인식한다고 적습니다. 비용이 없으므로 2019년은 수익이 더 크다고 비교하지 않습니다.
-수익이 비용보다 많은 해는 2017년과 2018년입니다.""",
-    "Q3": """2025년 재무위험관리 주석 기준입니다. 지역금융센터는 미국, 영국, 싱가포르, 중국, 브라질, 러시아에 있습니다. 통화별 자산과 부채를 맞추고, 거래 통화를 기능통화로 맞추며, 남은 환포지션은 채권매각과 선물환으로 줄입니다. 선물환과 지역금융센터 문장은 2023년 보고서부터 있습니다. 투기적 외환거래는 하지 않습니다.
-2025년 환율이 5% 상승할 때 당기손익 영향은 USD 171,804백만원, EUR (21,281)백만원입니다.
-이자율은 내부 자금 공유로 외부 차입을 줄입니다. 변동금리부 금융부채의 이자율 1%p 표는 2025년에만 있습니다. 상승 시 (28,000), 하락 시 28,000이고, 순효과 행도 같은 값입니다.
-상장주식 주가가 1% 변할 때 기타포괄손익 영향은 41,300백만원입니다. 41,300은 주가 항목입니다.""",
+    "Q1": """Apple과의 특허 소송은 2012년 8월 미국 캘리포니아 법원의 평결부터 2018년 양사 합의로 끝날 때까지 미국에서 진행되었습니다.
+- 첫 번째 소송(디자인·기술특허): 2012년 평결에서 회사의 일부 침해가 인정되었습니다. 손해액 재산정과 항소를 거쳐 회사는 2015년 12월 유지된 판결의 손해액을 지급하고 디자인 관련 상고를 제기했습니다. 2016년 12월 대법원이 회사 상고를 받아들여 사건을 환송했고, 2017년 10월 1심 법원이 디자인 관련 재재판을 결정했습니다.
+- 두 번째 소송(기술특허): 2014년 평결과 1심 판결에서 일부 침해가 인정되었습니다. 2016년 2월 항소심에서 비침해·무효로 뒤집혔다가, 같은 해 10월 전원합의체에서 다시 침해·유효로 번복되었습니다. 2017년 11월 대법원이 회사 상고를 기각했습니다.
+- 결과: 미국 외 지역 소송은 2014년 8월 합의로 취하되었고, 미국 소송도 2018년 중 양사 합의로 종결되었습니다.""",
+    "Q2": """삼성전자는 2017년, 2018년, 2019년에 해지불능운용리스 계약을 체결하고 있었습니다. 2017년과 2018년에는 리스이용자이자 리스제공자(부동산 임대)로서, 2019년에는 리스제공자(부동산 임대)로서 계약을 체결하고 있었습니다. 리스료 수익과 비용은 2017년 148,509백만원과 43,627백만원, 2018년 157,141백만원과 130,689백만원이었습니다. 2019년에는 리스료 수익 162,392백만원만 공시되었고 운용리스 리스료 비용은 공시되지 않았습니다. 따라서 리스료 수익이 비용보다 많았던 해는 2017년과 2018년입니다.""",
+    "Q3": """삼성전자는 영업활동에서 생기는 시장위험(환율·이자율·주가 변동)을 최소화하기 위해 글로벌 재무관리기준을 수립하고 위험요인을 주기적으로 측정·모니터링하며 관리하고 있습니다.
+- 환율변동위험: 통화별 자산과 부채 규모를 일치시켜 환율 변동의 영향을 최소화합니다. 수출입 등 경상거래와 예금·차입 등 금융거래를 기능통화로 하거나 입금·지출 통화를 맞춰 환포지션 발생을 억제하고, 일부 발생한 환포지션은 채권매각·선물환 등을 활용해 줄입니다. 해외 주요 권역의 지역금융센터(미국, 영국, 싱가포르, 중국, 브라질, 러시아)에서 환율 변동을 모니터링하고 환거래를 대행합니다. 투기적 외환거래는 엄격히 금지하며, 환위험을 주기적으로 모니터링·평가합니다. 또한 외화로 표시된 금융자산·부채에 대해 환율이 5% 변동할 경우 당기손익에 미치는 영향을 측정해 공시합니다.
+- 이자율변동위험: 주로 예금과 변동금리부 차입금에서 생깁니다. 내부자금 공유를 통해 외부차입금을 최소화하여 이자율 변동으로 인한 금융비용과 불확실성을 줄이고 있으며, 변동금리부 금융부채에 대해 이자율이 1%p 변동할 경우의 영향을 공시합니다.
+- 주가변동위험: 전략적 목적으로 기타포괄손익-공정가치금융자산으로 분류된 지분상품에 직·간접적으로 투자하고 있으며, 상장주식 주가가 1% 변동할 경우 기타포괄손익에 미치는 영향을 측정해 공시합니다.""",
 }
 
 
+# [7 평가] 이미 알려진 오류 유형(종료일 혼동, 41,300 위치 등)이 답에 있는지 검사한다
 def fact_check(qid: str, answer: str) -> list[str]:
     """자동 채점이 놓친 오류를 실패로 잡는 점검."""
     fails = []
@@ -681,6 +710,7 @@ def fact_check(qid: str, answer: str) -> list[str]:
     return fails
 
 
+# [7 평가] Kiwi 형태소 단위 BLEU(최대 4-gram, 짧은 답 패널티 포함)
 def kiwi_bleu(prediction: str, reference: str, bm25: KiwiBM25) -> dict:
     pred = bm25.tokenize(prediction)
     ref = bm25.tokenize(reference)
@@ -707,6 +737,7 @@ def kiwi_bleu(prediction: str, reference: str, bm25: KiwiBM25) -> dict:
     return {"bleu": geo * bp, "bp": bp, "precisions": precisions, "pred_len": len(pred), "ref_len": len(ref)}
 
 
+# [4 선택] 생성 전에 필요한 근거가 문맥에 다 들어왔는지 확인한다. 빠지면 생성을 멈춘다
 def retrieval_audit(qid: str, selected: list[Chunk]) -> list[str]:
     problems = []
     blob = "\n".join(f"{c.year}|{c.path}|{c.body}" for c in selected)
@@ -736,6 +767,7 @@ def retrieval_audit(qid: str, selected: list[Chunk]) -> list[str]:
     return problems
 
 
+# [환경] cuda → mps → cpu 순서로 쓸 장치를 고른다
 def device_name() -> str:
     import torch
 
@@ -746,6 +778,7 @@ def device_name() -> str:
     return "cpu"
 
 
+# [환경] 모델을 내린 뒤 GPU 메모리를 비운다
 def free_memory() -> None:
     gc.collect()
     try:
@@ -759,6 +792,7 @@ def free_memory() -> None:
         pass
 
 
+# [3 밀집 검색] 임베딩 모델로 청크 벡터를 만든다. 같은 설정이면 cache/의 저장본을 쓴다
 def embed_chunks(chunks: list[Chunk]) -> np.ndarray:
     import torch
     from sentence_transformers import SentenceTransformer
@@ -795,6 +829,7 @@ def embed_chunks(chunks: list[Chunk]) -> np.ndarray:
     return vectors
 
 
+# [3 경량 DB] Milvus Lite를 파일 하나로 띄우고 벡터·연도·본문을 COSINE FLAT 인덱스로 넣는다
 def build_milvus(chunks: list[Chunk], vectors: np.ndarray):
     from pymilvus import DataType, MilvusClient
 
@@ -825,6 +860,7 @@ def build_milvus(chunks: list[Chunk], vectors: np.ndarray):
     return client
 
 
+# [3 밀집 검색] 질문 벡터로 Milvus에서 가까운 청크 id를 찾는다
 def dense_search(client, query_vec: np.ndarray, k: int) -> list[int]:
     try:
         client.load_collection("audit")
@@ -839,6 +875,7 @@ def dense_search(client, query_vec: np.ndarray, k: int) -> list[int]:
     return [int(hit["id"]) for hit in hits]
 
 
+# [4 리랭킹] 하이브리드 후보를 리랭커(CrossEncoder)로 다시 채점해 순위를 매긴다
 def rerank_queries(packs: dict) -> None:
     """세 질문을 리랭커 한 번 적재로 다시 정렬한다."""
     import torch
@@ -867,6 +904,7 @@ def rerank_queries(packs: dict) -> None:
     free_memory()
 
 
+# [6 생성] 모델의 채팅 템플릿에 시스템 지시문과 질문을 넣는다(생각 모드 끔)
 def chat_prompt(tokenizer, user_text: str) -> str:
     messages = [
         {"role": "system", "content": SYSTEM},
@@ -880,6 +918,7 @@ def chat_prompt(tokenizer, user_text: str) -> str:
         return tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
 
 
+# [6 생성] 맥 MLX로 8B 모델을 그리디 생성하고 PPL을 계산한다
 def answer_with_mlx(model, tokenizer, user_text: str) -> tuple[str, float]:
     """그리디 생성과 동시에 답 토큰의 로그확률로 혼잡도를 구한다.
 
@@ -935,6 +974,7 @@ def answer_with_mlx(model, tokenizer, user_text: str) -> tuple[str, float]:
     return answer, ppl
 
 
+# [6 생성] CUDA에서 HF Qwen3-8B 4bit로 생성하고 PPL을 계산한다
 def generate_hf(user_text: str) -> tuple[str, float, str]:
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
@@ -981,6 +1021,7 @@ def generate_hf(user_text: str) -> tuple[str, float, str]:
     return answer, ppl, GEN_HF
 
 
+# [6 생성] 환경에 맞는 생성 경로를 고른다
 def generate_answer(user_text: str) -> tuple[str, float, str]:
     """맥에서는 MLX 4bit 8B, CUDA에서는 HF 4bit 8B를 쓴다."""
     import sys
@@ -990,6 +1031,7 @@ def generate_answer(user_text: str) -> tuple[str, float, str]:
     return generate_hf(user_text)
 
 
+# [실행] 파싱과 구역 점검만 한다 (python audit_rag.py parse)
 def run_parse_only() -> list[Section]:
     sections = load_sections()
     check_sections(sections)
@@ -997,6 +1039,7 @@ def run_parse_only() -> list[Section]:
     return sections
 
 
+# [실행] 전체 파이프라인: 파싱 → 청킹 → 임베딩·Milvus → 하이브리드 검색 → 리랭크 → 선택·점검 → 생성
 def main() -> None:
     CACHE.mkdir(exist_ok=True)
     sections = run_parse_only()
@@ -1090,6 +1133,7 @@ def main() -> None:
     write_generation(job, GEN_HF, "hf")
 
 
+# [6 생성] 이미 GPU에 올라가 있는 Ollama 모델(채택: qwen3.8:27b)을 찾는다
 def resident_ollama_model() -> str | None:
     """이미 GPU에 올라가 있는 Ollama 모델을 고른다. 새 가중치를 더 올리지 않는다."""
     import urllib.request
@@ -1107,6 +1151,7 @@ def resident_ollama_model() -> str | None:
     return names[0] if names else None
 
 
+# [6 생성] Ollama로 온도 0, 시드 42 생성하고 토큰 확률로 PPL을 계산한다
 def answer_with_ollama(model_id: str, user_text: str) -> tuple[str, float]:
     import urllib.request
 
@@ -1136,6 +1181,7 @@ def answer_with_ollama(model_id: str, user_text: str) -> tuple[str, float]:
     return answer, ppl
 
 
+# [6 생성 → 7 평가] 세 질문을 생성하고 PPL·BLEU·사실 점검을 붙여 cache/run_output.json에 저장한다
 def write_generation(job: dict, model_id: str, backend: str) -> None:
     bm25 = KiwiBM25()
     mlx_model = mlx_tokenizer = None
@@ -1176,6 +1222,7 @@ def write_generation(job: dict, model_id: str, backend: str) -> None:
     print("저장", CACHE / "run_output.json")
 
 
+# [6 생성] 저장된 검색 결과(generation_job.json)로 생성만 다시 한다 (python audit_rag.py generate)
 def generate_saved(model_id: str) -> None:
     job = json.loads((CACHE / "generation_job.json").read_text(encoding="utf-8"))
     for pack in job.values():
@@ -1197,6 +1244,7 @@ def generate_saved(model_id: str) -> None:
         raise SystemExit(3)
 
 
+# [7 평가] 저장된 답을 모델 없이 다시 채점한다 (python audit_rag.py grade)
 def grade_saved() -> None:
     """저장된 답을 답지, 사실 점검, 검색 문맥과 다시 대조한다. 모델을 다시 부르지 않는다."""
     run = json.loads((CACHE / "run_output.json").read_text(encoding="utf-8"))
@@ -1219,7 +1267,7 @@ def grade_saved() -> None:
     }
     extra_in_gold = {
         "Q1": [],
-        "Q2": ["1116", "105,403", "2016년", "2020년"],
+        "Q2": [],
         "Q3": [],
     }
     for qid, pack in run.items():
