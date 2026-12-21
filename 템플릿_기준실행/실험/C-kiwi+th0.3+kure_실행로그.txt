@@ -1,0 +1,9 @@
+Loading weights:   0%|          | 0/310 [00:00<?, ?it/s]Loading weights: 100%|██████████| 310/310 [00:00<00:00, 11936.86it/s]
+Loading weights:   0%|          | 0/391 [00:00<?, ?it/s]Loading weights: 100%|██████████| 391/391 [00:00<00:00, 26965.25it/s]
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+I1217 15:18:54.487062 17970700 chttp2_transport.cc:1415] ipv4:127.0.0.1:58354: Got goaway [11] err=UNAVAILABLE:GOAWAY received; Error code: 11; Debug Text: too_many_pings {http2_error:11}
+E1217 15:18:54.490008 17970700 chttp2_transport.cc:1447] ipv4:127.0.0.1:58354: Received a GOAWAY with error code ENHANCE_YOUR_CALM and debug data equal to "too_many_pings". Current keepalive time (before throttling): 10000ms
+C-kiwi+th0.3+kure Q1 3/6 놓침: ['2016.12 대법원 인용', '2017.11 대법원 기각', '2014.8 미국 외 취하'] 연도: ['2017', '2016', '2018', '2016', '2017']
+C-kiwi+th0.3+kure Q2 4/4 놓침: [] 연도: ['2019', '2017', '2018']
+C-kiwi+th0.3+kure Q3 3/4 놓침: ['2025 최신 포함'] 연도: ['2016', '2017', '2023', '2018', '2020']
+저장: 실험/결과/C-kiwi+th0.3+kure.json  합계 10/14  57s

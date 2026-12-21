@@ -1,0 +1,9 @@
+Loading weights:   0%|          | 0/310 [00:00<?, ?it/s]Loading weights: 100%|██████████| 310/310 [00:00<00:00, 21661.55it/s]
+Could not reach the Hub (Cannot reach https://huggingface.co/api/models/nlpai-lab/KURE-v1: offline mode is enabled. To disable it, please unset the `HF_HUB_OFFLINE` environment variable.). Using cached commit hash for 'nlpai-lab/KURE-v1'.
+Loading weights:   0%|          | 0/391 [00:00<?, ?it/s]Loading weights: 100%|██████████| 391/391 [00:00<00:00, 25898.94it/s]
+I1217 15:20:01.329516 17971825 chttp2_transport.cc:1415] ipv4:127.0.0.1:58362: Got goaway [11] err=UNAVAILABLE:GOAWAY received; Error code: 11; Debug Text: too_many_pings {http2_error:11}
+E1217 15:20:01.329560 17971825 chttp2_transport.cc:1447] ipv4:127.0.0.1:58362: Received a GOAWAY with error code ENHANCE_YOUR_CALM and debug data equal to "too_many_pings". Current keepalive time (before throttling): 10000ms
+C-kure+th0.3 Q1 4/6 놓침: ['2016.12 대법원 인용', '2014.8 미국 외 취하'] 연도: ['2017', '2016', '2018', '2016', '2017']
+C-kure+th0.3 Q2 4/4 놓침: [] 연도: ['2019', '2017', '2018']
+C-kure+th0.3 Q3 3/4 놓침: ['2025 최신 포함'] 연도: ['2016', '2017', '2023', '2018', '2017']
+저장: 실험/결과/C-kure+th0.3.json  합계 11/14  52s

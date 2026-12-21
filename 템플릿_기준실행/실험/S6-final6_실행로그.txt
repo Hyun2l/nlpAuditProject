@@ -1,0 +1,9 @@
+Loading weights:   0%|          | 0/310 [00:00<?, ?it/s]Loading weights: 100%|██████████| 310/310 [00:00<00:00, 24494.36it/s]
+Could not reach the Hub (Cannot reach https://huggingface.co/api/models/Qwen/Qwen3-Embedding-0.6B: offline mode is enabled. To disable it, please unset the `HF_HUB_OFFLINE` environment variable.). Using cached commit hash for 'Qwen/Qwen3-Embedding-0.6B'.
+Loading weights:   0%|          | 0/310 [00:00<?, ?it/s]Loading weights: 100%|██████████| 310/310 [00:00<00:00, 8593.47it/s]
+I1217 15:23:49.917415 17975943 chttp2_transport.cc:1415] ipv4:127.0.0.1:58391: Got goaway [11] err=UNAVAILABLE:GOAWAY received; Error code: 11; Debug Text: too_many_pings {http2_error:11}
+E1217 15:23:49.917460 17975943 chttp2_transport.cc:1447] ipv4:127.0.0.1:58391: Received a GOAWAY with error code ENHANCE_YOUR_CALM and debug data equal to "too_many_pings". Current keepalive time (before throttling): 10000ms
+S6-final6 Q1 4/6 놓침: ['2016.12 대법원 인용', '2014.8 미국 외 취하'] 연도: ['2017', '2018', '2016', '2016', '2017', '2017']
+S6-final6 Q2 3/4 놓침: ['2020+ 노이즈 없음'] 연도: ['2019', '2017', '2018', '2020', '2021', '2019']
+S6-final6 Q3 0/4 놓침: ['환율 관리', '이자율 관리', '주가 관리', '2025 최신 포함'] 연도: ['2019', '2017', '2018', '2016', '2022', '2025']
+저장: 실험/결과/S6-final6.json  합계 7/14  56s

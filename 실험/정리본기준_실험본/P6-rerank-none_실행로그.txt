@@ -1,0 +1,8 @@
+Could not reach the Hub (Cannot reach https://huggingface.co/api/models/dragonkue/BGE-m3-ko: offline mode is enabled. To disable it, please unset the `HF_HUB_OFFLINE` environment variable.). Using cached commit hash for 'dragonkue/BGE-m3-ko'.
+I1217 16:43:39.902679 18056040 fork_posix.cc:71] Other threads are currently calling into gRPC, skipping fork() handlers
+Loading weights:   0%|          | 0/391 [00:00<?, ?it/s]I1217 16:43:39.924071 18056220 ev_poll_posix.cc:588] FD from fork parent still in poll list: fd(14, generation: 1)
+Loading weights: 100%|██████████| 391/391 [00:00<00:00, 8564.81it/s]
+P6-rerank-none Q1 6/6 놓침: [] | ★ - | 문서 34 개 23050 자 | 정리본 점검: 통과 | 채택 근거와 동일: False
+P6-rerank-none Q2 3/4 놓침: ['2020+ 노이즈 없음'] | ★ - | 문서 43 개 26104 자 | 정리본 점검: 통과 | 채택 근거와 동일: False
+P6-rerank-none Q3 4/4 놓침: [] | ★ 2/2 | 문서 23 개 16202 자 | 정리본 점검: 통과 | 채택 근거와 동일: False
+저장: 실험/결과/P6-rerank-none.json  합계 13/14  (★ 포함 15/16)  11s

@@ -1,0 +1,13 @@
+Could not reach the Hub (Cannot reach https://huggingface.co/api/models/dragonkue/BGE-m3-ko: offline mode is enabled. To disable it, please unset the `HF_HUB_OFFLINE` environment variable.). Using cached commit hash for 'dragonkue/BGE-m3-ko'.
+I1217 16:43:12.541956 18055285 fork_posix.cc:71] Other threads are currently calling into gRPC, skipping fork() handlers
+Loading weights:   0%|          | 0/391 [00:00<?, ?it/s]I1217 16:43:12.573873 18055583 ev_poll_posix.cc:588] FD from fork parent still in poll list: fd(14, generation: 1)
+Loading weights: 100%|██████████| 391/391 [00:00<00:00, 7253.95it/s]
+Could not reach the Hub (Cannot reach https://huggingface.co/api/models/dragonkue/bge-reranker-v2-m3-ko: offline mode is enabled. To disable it, please unset the `HF_HUB_OFFLINE` environment variable.). Using cached commit hash for 'dragonkue/bge-reranker-v2-m3-ko'.
+Loading weights:   0%|          | 0/393 [00:00<?, ?it/s]Loading weights: 100%|██████████| 393/393 [00:00<00:00, 24098.85it/s]
+  상위 점수: 2016:0.0456, 2017:0.0397, 2016:0.0249, 2017:0.0137, 2018:0.0004, 2017:0.0001, 2016:0.0001, 2016:0.0001
+  상위 점수: 2017:0.0093, 2018:0.0069, 2019:0.0003, 2017:0.0001, 2018:0.0000, 2021:0.0000, 2020:0.0000, 2019:0.0000
+  상위 점수: 2017:0.0000, 2016:0.0000, 2018:0.0000, 2023:0.0000, 2024:0.0000, 2019:0.0000, 2019:0.0000, 2022:0.0000
+P5-sparse Q1 6/6 놓침: [] | ★ - | 문서 9 개 7177 자 | 정리본 점검: 통과 | 채택 근거와 동일: True
+P5-sparse Q2 4/4 놓침: [] | ★ - | 문서 5 개 1721 자 | 정리본 점검: 통과 | 채택 근거와 동일: True
+P5-sparse Q3 4/4 놓침: [] | ★ 2/2 | 문서 4 개 1923 자 | 정리본 점검: 통과 | 채택 근거와 동일: True
+저장: 실험/결과/P5-sparse.json  합계 14/14  (★ 포함 16/16)  27s

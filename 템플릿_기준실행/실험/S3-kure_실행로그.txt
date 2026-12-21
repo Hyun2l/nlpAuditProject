@@ -1,0 +1,11 @@
+Loading weights:   0%|          | 0/310 [00:00<?, ?it/s]Loading weights: 100%|██████████| 310/310 [00:00<00:00, 24475.00it/s]
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Error while downloading from https://huggingface.co/nlpai-lab/KURE-v1/resolve/713cb98d202144a8b153da9fe023a4304a7fd097/model.safetensors: The read operation timed out
+Trying to resume download...
+Loading weights:   0%|          | 0/391 [00:00<?, ?it/s]Loading weights: 100%|██████████| 391/391 [00:00<00:00, 23928.98it/s]
+I1217 15:17:50.411094 17969968 chttp2_transport.cc:1415] ipv4:127.0.0.1:58348: Got goaway [11] err=UNAVAILABLE:GOAWAY received; Error code: 11; Debug Text: too_many_pings {http2_error:11}
+E1217 15:17:50.413502 17969968 chttp2_transport.cc:1447] ipv4:127.0.0.1:58348: Received a GOAWAY with error code ENHANCE_YOUR_CALM and debug data equal to "too_many_pings". Current keepalive time (before throttling): 10000ms
+S3-kure Q1 4/6 놓침: ['2016.12 대법원 인용', '2014.8 미국 외 취하'] 연도: ['2017', '2016', '2018', '2016', '2017']
+S3-kure Q2 3/4 놓침: ['2020+ 노이즈 없음'] 연도: ['2019', '2017', '2018', '2020', '2021']
+S3-kure Q3 3/4 놓침: ['2025 최신 포함'] 연도: ['2016', '2017', '2023', '2018', '2017']
+저장: 실험/결과/S3-kure.json  합계 10/14  884s

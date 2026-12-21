@@ -1,0 +1,9 @@
+Loading weights:   0%|          | 0/310 [00:00<?, ?it/s]Loading weights: 100%|██████████| 310/310 [00:00<00:00, 23568.63it/s]
+Could not reach the Hub (Cannot reach https://huggingface.co/api/models/dragonkue/BGE-m3-ko: offline mode is enabled. To disable it, please unset the `HF_HUB_OFFLINE` environment variable.). Using cached commit hash for 'dragonkue/BGE-m3-ko'.
+Loading weights:   0%|          | 0/391 [00:00<?, ?it/s]Loading weights: 100%|██████████| 391/391 [00:00<00:00, 10782.91it/s]
+I1217 15:03:02.156620 17957189 chttp2_transport.cc:1415] ipv4:127.0.0.1:58290: Got goaway [11] err=UNAVAILABLE:GOAWAY received; Error code: 11; Debug Text: too_many_pings {http2_error:11}
+E1217 15:03:02.159567 17957189 chttp2_transport.cc:1447] ipv4:127.0.0.1:58290: Received a GOAWAY with error code ENHANCE_YOUR_CALM and debug data equal to "too_many_pings". Current keepalive time (before throttling): 10000ms
+C-kiwi+th0.3+bgeko Q1 3/6 놓침: ['2016.12 대법원 인용', '2017.11 대법원 기각', '2014.8 미국 외 취하'] 연도: ['2017', '2016', '2018', '2016', '2017']
+C-kiwi+th0.3+bgeko Q2 4/4 놓침: [] 연도: ['2019', '2017', '2018']
+C-kiwi+th0.3+bgeko Q3 3/4 놓침: ['2025 최신 포함'] 연도: ['2016', '2017', '2023', '2018', '2024']
+저장: 실험/결과/C-kiwi+th0.3+bgeko.json  합계 10/14  54s
