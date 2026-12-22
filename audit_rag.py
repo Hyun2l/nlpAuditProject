@@ -47,8 +47,6 @@ CHUNK_TOKENS = 420
 CHUNK_OVERLAP = 120
 EACH_K = 20
 RRF_K = 60
-FINAL_K = 8
-RERANK_FLOOR = 0.05
 MAX_TABLE_ROWS = 24
 SEED = 42
 
@@ -1101,12 +1099,15 @@ def main() -> None:
 
     for qid, pack in results.items():
         selected = attach_intros(select_chunks(pack["ranked"], chunks), chunks)
+        # 선택 함수는 점수가 없는 원본 청크를 돌려주므로, 리랭커 점수가 붙은 후보로 바꿔 기록한다.
+        ranked_by_id = {c.id: c for c in pack["ranked"]}
+        selected = [ranked_by_id.get(c.id, c) for c in selected]
         problems = retrieval_audit(qid, selected)
         pack["selected"] = selected
         pack["retrieval_problems"] = problems
         print(f"\n=== {qid} 리랭크 후 {len(selected)}개. 검색 점검: {problems or '통과'} ===")
         for chunk in sorted(selected, key=lambda c: (c.year, c.order)):
-            print(f"  {chunk.year} | {chunk.path[:70]} | score={chunk.score:.3f} | {chunk.body[:60].replace(chr(10), ' ')}")
+            print(f"  {chunk.year} | {chunk.path[:70]} | score={chunk.score:.6f} | {chunk.body[:60].replace(chr(10), ' ')}")
 
     if any(pack["retrieval_problems"] for pack in results.values()):
         print("검색 점검에 빠진 근거가 있어 생성을 중단한다.")
